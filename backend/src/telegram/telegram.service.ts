@@ -42,43 +42,81 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
   }
 
   async onModuleInit() {
-    if (this.bot) {
-      // Fonda ishga tushiramiz, NestJS ishga tushishini bloklamaslik uchun
-      this.bot.launch().catch((err) => {
-        console.error('Telegram botni ishga tushirishda xatolik:', err);
-      });
+    if (!this.bot) return;
 
-      // Bot username'ini oldindan olib qo'yamiz (OTP havolalari uchun)
-      this.getBotUsername();
+    // Bot username'ini oldindan olib qo'yamiz (OTP havolalari uchun)
+    this.getBotUsername();
 
-      // 1. Oddiy foydalanuvchilar uchun umumiy buyruqlar
+    // Buyruqlarni ro'yxatdan o'tkazamiz (xatolik bo'lsa ham davom etamiz)
+    this.bot.telegram.setMyCommands([
+      { command: 'start', description: 'Tizimni ishga tushirish va menyuni koʻrish' },
+      { command: 'resetpassword', description: 'Parolni yangilash. (Foydalanish: /resetpassword yangi_parol)' },
+    ]).catch((err) => {
+      console.error('Telegram buyruqlarini roʻyxatdan oʻtkazishda xatolik:', err);
+    });
+
+    const adminId = process.env.ADMIN_TELEGRAM_ID;
+    if (adminId && !Number.isNaN(Number(adminId))) {
       this.bot.telegram.setMyCommands([
         { command: 'start', description: 'Tizimni ishga tushirish va menyuni koʻrish' },
-        { command: 'resetpassword', description: 'Parolni yangilash. (Foydalanish: /resetpassword yangi_parol)' },
-      ]).catch((err) => {
-        console.error('Telegram buyruqlarini roʻyxatdan oʻtkazishda xatolik:', err);
+        { command: 'resetpassword', description: 'Parolni yangilash. (Foydalanish: /resetpassword)' },
+        { command: 'magazine', description: 'Tizim statistikasi (Admin)' },
+      ], {
+        scope: { type: 'chat', chat_id: Number(adminId) }
+      }).catch((err) => {
+        console.error('Admin buyruqlarini roʻyxatdan oʻtkazishda xatolik:', err);
       });
+    }
 
-      // 2. Agar ADMIN_TELEGRAM_ID bo'lsa, faqat shu foydalanuvchi uchun /magazine buyrug'ini ro'yxatdan o'tkazamiz
-      const adminId = process.env.ADMIN_TELEGRAM_ID;
-      if (adminId) {
-        this.bot.telegram.setMyCommands([
-          { command: 'start', description: 'Tizimni ishga tushirish va menyuni koʻrish' },
-          { command: 'resetpassword', description: 'Parolni yangilash. (Foydalanish: /resetpassword)' },
-          { command: 'magazine', description: 'Tizim statistikasi (Admin)' },
-        ], {
-          scope: { type: 'chat', chat_id: Number(adminId) }
-        }).catch((err) => {
-          console.error('Admin buyruqlarini roʻyxatdan oʻtkazishda xatolik:', err);
+    // Webhook yoki polling rejimini tanlaymiz.
+    // Production (Render) uchun webhook tavsiya etiladi — service uxlab qolsa ham
+    // Telegram xabari kelganda uyg'onadi. WEBHOOK_URL yoki RENDER_EXTERNAL_URL
+    // sozlangan bo'lsa webhook rejimi ishlaydi.
+    const configuredWebhookUrl = (process.env.TELEGRAM_WEBHOOK_URL || '').trim();
+    const renderExternalUrl = (process.env.RENDER_EXTERNAL_URL || '').trim();
+    const appUrl = (process.env.APP_URL || '').trim();
+    let baseUrl = configuredWebhookUrl;
+    if (!baseUrl && (renderExternalUrl || appUrl)) {
+      baseUrl = (renderExternalUrl || appUrl).replace(/\/$/, '') + '/api/telegram/webhook';
+    }
+
+    const secretToken = (process.env.TELEGRAM_WEBHOOK_SECRET || '').trim();
+
+    try {
+      if (baseUrl) {
+        // Webhook rejimi: avval eski pollingni to'xtatamiz
+        await this.bot.telegram.deleteWebhook({ drop_pending_updates: false }).catch(() => {});
+        await this.bot.telegram.setWebhook(baseUrl, secretToken ? { secret_token: secretToken } : undefined);
+        console.log('🤖 Telegram bot webhook rejimida ishga tushdi.');
+      } else {
+        // Polling rejimi (dev): avval eski webhookni o'chiramiz (stale webhook pollingni bloklashi mumkin)
+        await this.bot.telegram.deleteWebhook({ drop_pending_updates: false }).catch(() => {});
+        this.bot.launch().catch((err) => {
+          console.error('Telegram botni ishga tushirishda xatolik:', err);
         });
+        console.log('🤖 Telegram bot muvaffaqiyatli ishga tushdi (Polling).');
       }
+    } catch (err) {
+      console.error('Telegram botni ishga tushirishda xatolik:', err);
+    }
+  }
 
-      console.log('🤖 Telegram bot muvaffaqiyatli ishga tushdi (Polling).');
+  async handleUpdate(update: any): Promise<void> {
+    if (!this.bot) return;
+    try {
+      await this.bot.handleUpdate(update);
+    } catch (err) {
+      console.error('Telegram updateni qayta ishlashda xatolik:', err);
     }
   }
 
   async onModuleDestroy() {
     if (this.bot) {
+      try {
+        await this.bot.telegram.deleteWebhook({ drop_pending_updates: false });
+      } catch {
+        // ignore
+      }
       this.bot.stop('SIGINT');
     }
   }
@@ -86,12 +124,14 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
   private setupBot() {
     // /start komandasi
     this.bot.command('start', async (ctx) => {
-      const telegramId = ctx.from.id.toString();
+      const telegramId = ctx.from?.id?.toString();
+      if (!telegramId) return;
 
-      const user = await this.prisma.user.findUnique({
-        where: { telegramId },
-        include: { store: true },
-      });
+      try {
+        const user = await this.prisma.user.findUnique({
+          where: { telegramId },
+          include: { store: true },
+        });
 
       if (user && user.role === 'SUPER_ADMIN') {
         await ctx.reply(
@@ -119,6 +159,10 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
             [Markup.button.contactRequest('📱 Telefon raqamni yuborish')],
           ]).resize()
         );
+      }
+      } catch (error) {
+        console.error('/start qayta ishlashda xatolik:', error);
+        await ctx.reply('Xatolik yuz berdi. Iltimos, keyinroq qayta urunib koʻring.');
       }
     });
 

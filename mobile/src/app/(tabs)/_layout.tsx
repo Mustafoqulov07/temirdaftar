@@ -1,18 +1,24 @@
 import { Tabs } from 'expo-router';
 import { Platform, type ColorValue } from 'react-native';
 import { useAuth } from '@/context/AuthContext';
+import { useTheme } from '@/context/ThemeContext';
 
 export default function TabsLayout() {
   const { isSuperAdmin } = useAuth();
+  const { isDark } = useTheme();
+  const bg = isDark ? '#111827' : '#fff';
+  const border = isDark ? '#374151' : '#E5E7EB';
+  const inactive = isDark ? '#9CA3AF' : '#9CA3AF';
+  const title = isDark ? '#F9FAFB' : '#111827';
 
   return (
     <Tabs
       screenOptions={{
         tabBarActiveTintColor: '#4F46E5',
-        tabBarInactiveTintColor: '#9CA3AF',
+        tabBarInactiveTintColor: inactive,
         tabBarStyle: {
-          backgroundColor: '#fff',
-          borderTopColor: '#E5E7EB',
+          backgroundColor: bg,
+          borderTopColor: border,
           paddingBottom: Platform.OS === 'ios' ? 24 : 10,
           paddingTop: 6,
           height: Platform.OS === 'ios' ? 88 : 76,
@@ -24,16 +30,15 @@ export default function TabsLayout() {
           flexShrink: 0,
         },
         headerStyle: {
-          backgroundColor: '#fff',
+          backgroundColor: bg,
         },
         headerTitleStyle: {
           fontWeight: '700',
-          color: '#111827',
+          color: title,
         },
         headerShadowVisible: false,
       }}
     >
-      {/* Super Admin panelida doʻkon tablari koʻrinmaydi */}
       {isSuperAdmin ? (
         <Tabs.Screen name="index" options={{ href: null }} />
       ) : (
@@ -42,9 +47,7 @@ export default function TabsLayout() {
           options={{
             title: 'Dashboard',
             tabBarLabel: 'Bosh sahifa',
-            tabBarIcon: ({ color, size }) => (
-              <TabIcon name="home" color={color} size={size} />
-            ),
+            tabBarIcon: ({ color, size }) => <TabIcon name="home" color={color} size={size} />,
           }}
         />
       )}
@@ -55,22 +58,17 @@ export default function TabsLayout() {
           name="customers"
           options={{
             title: 'Mijozlar',
-            tabBarIcon: ({ color, size }) => (
-              <TabIcon name="people" color={color} size={size} />
-            ),
+            tabBarIcon: ({ color, size }) => <TabIcon name="people" color={color} size={size} />,
           }}
         />
       )}
-      {/* Faqat SUPER_ADMIN uchun — oddiy foydalanuvchidan butunlay yashiriladi */}
       {isSuperAdmin ? (
         <Tabs.Screen
           name="admin"
           options={{
             title: 'Admin',
             tabBarLabel: 'Admin',
-            tabBarIcon: ({ color, size }) => (
-              <TabIcon name="shield" color={color} size={size} />
-            ),
+            tabBarIcon: ({ color, size }) => <TabIcon name="shield" color={color} size={size} />,
           }}
         />
       ) : (
@@ -80,26 +78,30 @@ export default function TabsLayout() {
         name="profile"
         options={{
           title: 'Profil',
-          tabBarIcon: ({ color, size }) => (
-            <TabIcon name="person" color={color} size={size} />
-          ),
+          tabBarIcon: ({ color, size }) => <TabIcon name="person" color={color} size={size} />,
+        }}
+      />
+      <Tabs.Screen
+        name="settings"
+        options={{
+          title: 'Sozlamalar',
+          tabBarLabel: 'Sozlamalar',
+          tabBarIcon: ({ color, size }) => <TabIcon name="settings" color={color} size={size} />,
         }}
       />
     </Tabs>
   );
 }
 
-// Simple text-based icon since we don't want extra icon dependencies
 function TabIcon({ name, color, size }: { name: string; color: ColorValue; size: number }) {
   const icons: Record<string, string> = {
     home: '🏠',
     people: '👥',
     person: '👤',
     shield: '🛡️',
+    settings: '⚙️',
   };
 
   const { Text } = require('react-native');
-  return (
-    <Text style={{ fontSize: size - 4 }}>{icons[name] || '•'}</Text>
-  );
+  return <Text style={{ fontSize: size - 4 }}>{icons[name] || '•'}</Text>;
 }
