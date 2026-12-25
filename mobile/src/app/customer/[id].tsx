@@ -12,10 +12,12 @@ import {
   Linking,
   RefreshControl,
 } from 'react-native';
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useAuth } from '@/context/AuthContext';
 import api from '@/services/api';
 import { formatMoney, formatDate, formatPhoneInput } from '@/utils/format';
+import { showConfirm } from '@/utils/confirm';
 
 interface CustomerInfo {
   id: string;
@@ -46,6 +48,7 @@ interface HistoryItem {
 }
 
 export default function CustomerDetailScreen() {
+  const { isSuperAdmin } = useAuth();
   const { id } = useLocalSearchParams<{ id: string }>();
   const customerId = Array.isArray(id) ? id[0] : id;
 
@@ -92,8 +95,8 @@ export default function CustomerDetailScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      fetchDetail();
-    }, [customerId])
+      if (!isSuperAdmin) fetchDetail();
+    }, [customerId, isSuperAdmin])
   );
 
   const openEditModal = () => {
@@ -189,25 +192,20 @@ export default function CustomerDetailScreen() {
   };
 
   const confirmDeleteCustomer = () => {
-    Alert.alert(
-      'Mijozni oʻchirish',
-      'Haqiqatan ham ushbu mijozni va barcha qarz/toʻlovlar tarixini oʻchirmoqchimisiz? Bu amalni ortga qaytarib boʻlmaydi.',
-      [
-        { text: 'Bekor qilish', style: 'cancel' },
-        {
-          text: 'Oʻchirish',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await api.delete(`/customers/${customerId}`);
-              router.replace('/(tabs)/customers');
-            } catch (err: any) {
-              Alert.alert('Xatolik', err?.data?.message || 'Mijozni oʻchirishda xatolik yuz berdi');
-            }
-          },
-        },
-      ]
-    );
+    showConfirm({
+      title: 'Mijozni oʻchirish',
+      message:
+        'Haqiqatan ham ushbu mijozni va barcha qarz/toʻlovlar tarixini oʻchirmoqchimisiz? Bu amalni ortga qaytarib boʻlmaydi.',
+      confirmText: 'Oʻchirish',
+      onConfirm: async () => {
+        try {
+          await api.delete(`/customers/${customerId}`);
+          router.replace('/(tabs)/customers');
+        } catch (err: any) {
+          Alert.alert('Xatolik', err?.data?.message || 'Mijozni oʻchirishda xatolik yuz berdi');
+        }
+      },
+    });
   };
 
   const handleResetDebtToZero = () => {
@@ -216,29 +214,23 @@ export default function CustomerDetailScreen() {
       Alert.alert('Xatolik', 'Nollashtirish uchun qarz mavjud emas');
       return;
     }
-    Alert.alert(
-      'Qarzni nollashtirish',
-      `Haqiqatan ham ushbu mijozning joriy qarzini (${formatMoney(debtAmount)}) nollashtirmoqchimisiz?`,
-      [
-        { text: 'Bekor qilish', style: 'cancel' },
-        {
-          text: 'Ha, nollashtirish',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await api.post('/payments', {
-                customerId,
-                amount: debtAmount,
-                comment: 'Qarz nollashtirildi (tizim tomonidan)',
-              });
-              fetchDetail(true);
-            } catch (err: any) {
-              Alert.alert('Xatolik', err?.data?.message || 'Qarzni nollashtirishda xatolik yuz berdi');
-            }
-          },
-        },
-      ]
-    );
+    showConfirm({
+      title: 'Qarzni nollashtirish',
+      message: `Haqiqatan ham ushbu mijozning joriy qarzini (${formatMoney(debtAmount)}) nollashtirmoqchimisiz?`,
+      confirmText: 'Ha, nollashtirish',
+      onConfirm: async () => {
+        try {
+          await api.post('/payments', {
+            customerId,
+            amount: debtAmount,
+            comment: 'Qarz nollashtirildi (tizim tomonidan)',
+          });
+          fetchDetail(true);
+        } catch (err: any) {
+          Alert.alert('Xatolik', err?.data?.message || 'Qarzni nollashtirishda xatolik yuz berdi');
+        }
+      },
+    });
   };
 
   const getDebtStatus = (item: HistoryItem) => {
@@ -251,6 +243,10 @@ export default function CustomerDetailScreen() {
     if (due < today) return { text: 'Muddati oʻtgan', style: styles.badgeRed, textStyle: styles.badgeRedText };
     return { text: 'Kutilmoqda', style: styles.badgeGray, textStyle: styles.badgeGrayText };
   };
+
+  if (isSuperAdmin) {
+    return <Redirect href="/(tabs)/admin" />;
+  }
 
   if (loading) {
     return (

@@ -224,8 +224,8 @@ export const AdminStores: React.FC = () => {
         </form>
       </div>
 
-      {/* Stores Table */}
-      <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-xl dark:bg-slate-900 dark:border-slate-800">
+      {/* Stores Table (desktop/tablet) */}
+      <div className="hidden md:block bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-xl dark:bg-slate-900 dark:border-slate-800">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm text-gray-700 dark:text-slate-300">
             <thead className="bg-gray-50 text-xs uppercase font-semibold text-gray-500 border-b border-gray-200 dark:bg-slate-800/80 dark:text-slate-400 dark:border-slate-800">
@@ -362,6 +362,104 @@ export const AdminStores: React.FC = () => {
         </div>
       </div>
 
+      {/* Stores Cards (mobile) */}
+      <div className="md:hidden space-y-3">
+        {loading ? (
+          <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl px-4 py-12 text-center text-gray-500 dark:text-slate-400 text-sm">
+            <div className="w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
+            Yuklanmoqda...
+          </div>
+        ) : stores.length === 0 ? (
+          <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl px-4 py-12 text-center text-gray-400 dark:text-slate-500 text-sm">
+            Hech qanday doʻkon topilmadi
+          </div>
+        ) : (
+          stores.map((s) => (
+            <div
+              key={s.id}
+              className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm space-y-3"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="font-bold text-gray-900 dark:text-white truncate">{s.name}</p>
+                  <p className="text-xs text-gray-500 dark:text-slate-400 truncate">
+                    {s.address || 'Manzil koʻrsatilmagan'}
+                  </p>
+                </div>
+                {s.user.isBlocked ? (
+                  <span className="shrink-0 px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-400 text-[11px] font-semibold border border-rose-500/30 inline-flex items-center gap-1">
+                    <LockClosedIcon className="w-3 h-3" /> Bloklangan
+                  </span>
+                ) : (
+                  <span className="shrink-0 px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-[11px] font-semibold border border-emerald-500/30 inline-flex items-center gap-1">
+                    <CheckCircleIcon className="w-3 h-3" /> Faol
+                  </span>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div>
+                  <p className="text-gray-400 dark:text-slate-500 font-semibold uppercase text-[10px]">Egasi</p>
+                  <p className="text-gray-900 dark:text-white font-medium">{s.user.fullName}</p>
+                  <p className="font-mono text-gray-500 dark:text-slate-400">{s.user.phoneNumber}</p>
+                </div>
+                <div>
+                  <p className="text-gray-400 dark:text-slate-500 font-semibold uppercase text-[10px]">Mijozlar</p>
+                  <p className="text-gray-900 dark:text-white font-medium">{s.customerCount} ta</p>
+                  <p className="text-gray-500 dark:text-slate-400">
+                    {s.user.telegramId ? 'Telegram ulangan' : 'Telegram yoʻq'}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-gray-400 dark:text-slate-500 font-semibold uppercase text-[10px]">Jami qarz</p>
+                  <p className="text-gray-900 dark:text-white font-medium">{formatMoney(s.totalDebtSum)}</p>
+                  <p className="text-emerald-600 dark:text-emerald-400 text-[11px]">
+                    Toʻlangan: {formatMoney(s.totalPaymentSum)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-gray-400 dark:text-slate-500 font-semibold uppercase text-[10px] ">Qoldiq balans</p>
+                  <p className={`font-bold ${s.balance > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-gray-500 dark:text-slate-400'}`}>
+                    {formatMoney(s.balance)}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 pt-1">
+                <button
+                  onClick={() => handleOpenDetail(s.id)}
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-gray-100 dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 text-xs font-semibold"
+                >
+                  <EyeIcon className="w-3.5 h-3.5" /> Batafsil
+                </button>
+                <button
+                  onClick={() => {
+                    setPasswordModalStore(s);
+                    setNewPassword('');
+                  }}
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-gray-100 dark:bg-slate-800 text-amber-600 dark:text-amber-400 text-xs font-semibold"
+                >
+                  <KeyIcon className="w-3.5 h-3.5" /> Parol
+                </button>
+                {s.user.role !== 'SUPER_ADMIN' && (
+                  <button
+                    onClick={() => setBlockConfirmStore(s)}
+                    className={`flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold ${
+                      s.user.isBlocked
+                        ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                        : 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                    }`}
+                  >
+                    {s.user.isBlocked ? <LockOpenIcon className="w-3.5 h-3.5" /> : <LockClosedIcon className="w-3.5 h-3.5" />}
+                    {s.user.isBlocked ? 'Ochish' : 'Bloklash'}
+                  </button>
+                )}
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
       {/* Password Reset Modal */}
       {passwordModalStore && (
         <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
@@ -389,10 +487,12 @@ export const AdminStores: React.FC = () => {
                   Yangi Parol (kamida 6 ta belgi):
                 </label>
                 <input
-                  type="text"
+                  type="password"
                   required
                   minLength={6}
-                  placeholder="Masalan: YangiParol123"
+                  maxLength={20}
+                  autoComplete="new-password"
+                  placeholder="Kamida 6 ta belgi"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   className="w-full bg-white border border-gray-300 text-gray-900 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-indigo-500 dark:bg-slate-950 dark:border-slate-700 dark:text-white"

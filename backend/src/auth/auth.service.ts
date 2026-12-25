@@ -1,13 +1,15 @@
 import { ConflictException, Injectable, UnauthorizedException, NotFoundException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import * as bcrypt from 'bcrypt';
-import { createHmac } from 'crypto';
+import { createHmac, randomUUID } from 'crypto';
 
 import { TelegramService } from '../telegram/telegram.service';
+import { getRefreshSecret, hashRefreshToken, isLegacyTokenRevoked, refreshTokenExpiry } from './refresh-token.util';
 
 @Injectable()
 export class AuthService {
@@ -60,7 +62,7 @@ export class AuthService {
       return { user: newUser, store: newStore };
     });
 
-    const tokens = this.generateTokens(user, store.id);
+    const tokens = await this.createTokenPair(user, store.id);
 
     // Web frontend login/register javobidan user va store'ni kutadi.
     // Bu nozik ma'lumot emas (faqat id, ism, rol) — cookie/lokatsiyasiz ham xavfsiz.
@@ -101,7 +103,11 @@ export class AuthService {
     });
   }
 
-  private generateTokens(user: { id: string; phoneNumber: string; role?: string }, storeId: string | null) {
+  private async createTokenPair(
+    user: { id: string; phoneNumber: string; role?: string },
+    storeId: string | null,
+    tx: Prisma.TransactionClient | PrismaService = this.prisma,
+  ) {
     const payload = {
       sub: user.id,
       storeId: storeId || null,
@@ -112,14 +118,25 @@ export class AuthService {
       expiresIn: '1h',
     });
 
-    const refreshSecret = (process.env['JWT_REFRESH_SECRET'] || process.env['JWT_SECRET'] || 'qarzdor-refresh-secret-123').trim();
+    const refreshSecret = getRefreshSecret();
+    const sessionId = randomUUID();
     const refreshToken = this.jwtService.sign(
-      { sub: user.id, tokenType: 'refresh' },
+      { sub: user.id, tokenType: 'refresh', sid: sessionId, jti: randomUUID() },
       {
         secret: refreshSecret,
         expiresIn: '30d',
       },
     );
+
+    // Only the hash is stored; the raw refresh token is returned to the caller.
+    await tx.refreshToken.create({
+      data: {
+        id: sessionId,
+        tokenHash: hashRefreshToken(refreshToken),
+        userId: user.id,
+        expiresAt: refreshTokenExpiry(),
+      },
+    });
 
     return {
       accessToken,
@@ -143,7 +160,7 @@ export class AuthService {
       throw this.getBlockedException();
     }
 
-    const tokens = this.generateTokens(user, user.store ? user.store.id : null);
+    const tokens = await this.createTokenPair(user, user.store ? user.store.id : null);
 
     return {
       ...tokens,
@@ -181,7 +198,7 @@ export class AuthService {
       throw new UnauthorizedException('Telefon raqam yoki parol notoʻgʻri');
     }
 
-    const tokens = this.generateTokens(user, user.store ? user.store.id : null);
+    const tokens = await this.createTokenPair(user, user.store ? user.store.id : null);
 
     return {
       ...tokens,
@@ -283,7 +300,7 @@ export class AuthService {
       throw this.getBlockedException();
     }
 
-    const tokens = this.generateTokens(user, user.store ? user.store.id : null);
+    const tokens = await this.createTokenPair(user, user.store ? user.store.id : null);
 
     return {
       ...tokens,
@@ -307,50 +324,222 @@ export class AuthService {
       throw new UnauthorizedException('Refresh token talab qilinadi');
     }
 
+    let payload: any;
     try {
-      const refreshSecret = (process.env['JWT_REFRESH_SECRET'] || process.env['JWT_SECRET'] || 'qarzdor-refresh-secret-123').trim();
-      const payload = this.jwtService.verify(refreshToken, { secret: refreshSecret });
+      const refreshSecret = getRefreshSecret();
+      payload = this.jwtService.verify(refreshToken, { secret: refreshSecret });
+    } catch {
+      throw new UnauthorizedException('Refresh token muddati tugagan yoki yaroqsiz');
+    }
 
-      if (payload.tokenType !== 'refresh' || !payload.sub) {
+    if (payload?.tokenType !== 'refresh' || !payload.sub) {
+      throw new UnauthorizedException('Yaroqsiz refresh token');
+    }
+
+    const tokenHash = hashRefreshToken(refreshToken);
+    const now = new Date();
+
+    // Best-effort cleanup; it must never block or break refresh/login.
+    void this.cleanupExpiredRefreshTokens().catch(() => {});
+
+    // Existing DB-backed session.
+    const existing = await this.prisma.refreshToken.findUnique({ where: { tokenHash } });
+    if (existing) {
+      if (existing.userId !== payload.sub) {
         throw new UnauthorizedException('Yaroqsiz refresh token');
       }
+      if (payload.sid && existing.id !== payload.sid) {
+        throw new UnauthorizedException('Yaroqsiz refresh token');
+      }
+      if (existing.revokedAt || existing.expiresAt <= now) {
+        throw new UnauthorizedException('Refresh token bekor qilingan yoki muddati tugagan');
+      }
 
-      const user = await this.prisma.user.findUnique({
-        where: { id: payload.sub },
-        include: { store: true },
+      // Claim first, outside the replacement transaction. A later failure cannot
+      // roll this claim back, so the old token cannot be reused.
+      const claimed = await this.prisma.refreshToken.updateMany({
+        where: { id: existing.id, revokedAt: null, expiresAt: { gt: now } },
+        data: { revokedAt: now },
       });
-
-      if (!user) {
-        throw new UnauthorizedException('Foydalanuvchi topilmadi');
+      if (claimed.count !== 1) {
+        throw new UnauthorizedException('Refresh token allaqachon ishlatilgan');
       }
 
-      if (user.isBlocked) {
-        throw this.getBlockedException();
+      try {
+        return await this.prisma.$transaction(async (tx) => {
+          const user = await tx.user.findUnique({
+            where: { id: payload.sub },
+            include: { store: true },
+          });
+
+          if (!user) {
+            throw new UnauthorizedException('Foydalanuvchi topilmadi');
+          }
+
+          if (user.isBlocked) {
+            throw this.getBlockedException();
+          }
+
+          const tokens = await this.createTokenPair(user, user.store?.id || null, tx);
+
+          return {
+            ...tokens,
+            user: {
+              id: user.id,
+              phoneNumber: user.phoneNumber,
+              fullName: user.fullName,
+              role: user.role || 'USER',
+            },
+            store: user.store
+              ? {
+                  id: user.store.id,
+                  name: user.store.name,
+                }
+              : null,
+          };
+        });
+      } catch (err: any) {
+        if (err instanceof UnauthorizedException) {
+          throw err;
+        }
+        throw err;
       }
+    }
 
-      const tokens = this.generateTokens(user, user.store?.id || null);
+    // New-format tokens always have a DB row. A missing row with `sid`
+    // means the session was removed or never issued.
+    if (payload.sid) {
+      throw new UnauthorizedException('Refresh token topilmadi');
+    }
 
-      return {
-        ...tokens,
-        user: {
-          id: user.id,
-          phoneNumber: user.phoneNumber,
-          fullName: user.fullName,
-          role: user.role || 'USER',
+    // Backward compatibility for sessions issued before the session table
+    // was introduced: accept once, record the old token as revoked, and
+    // issue a new DB-backed token. A user-level revocation timestamp still
+    // invalidates legacy tokens after password change/reset.
+    const user = await this.prisma.user.findUnique({ where: { id: payload.sub } });
+    if (!user) {
+      throw new UnauthorizedException('Foydalanuvchi topilmadi');
+    }
+    if (typeof payload.iat !== 'number' || !Number.isFinite(payload.iat)) {
+      throw new UnauthorizedException('Yaroqsiz refresh token');
+    }
+    if (isLegacyTokenRevoked(payload.iat, user.refreshTokensRevokedAt)) {
+      throw new UnauthorizedException('Refresh token bekor qilingan');
+    }
+    if (typeof payload.exp !== 'number' || payload.exp * 1000 <= now.getTime()) {
+      throw new UnauthorizedException('Refresh token muddati tugagan');
+    }
+
+    const inserted = await this.prisma.refreshToken.createMany({
+      data: [
+        {
+          tokenHash,
+          userId: payload.sub,
+          expiresAt: new Date(payload.exp * 1000),
+          revokedAt: now,
         },
-        store: user.store
-          ? {
-              id: user.store.id,
-              name: user.store.name,
-            }
-          : null,
-      };
+      ],
+      skipDuplicates: true,
+    });
+    if (inserted.count !== 1) {
+      throw new UnauthorizedException('Refresh token allaqachon ishlatilgan');
+    }
+
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const fullUser = await tx.user.findUnique({
+          where: { id: payload.sub },
+          include: { store: true },
+        });
+
+        if (!fullUser) {
+          throw new UnauthorizedException('Foydalanuvchi topilmadi');
+        }
+
+        if (fullUser.isBlocked) {
+          throw this.getBlockedException();
+        }
+
+        const tokens = await this.createTokenPair(fullUser, fullUser.store?.id || null, tx);
+
+        return {
+          ...tokens,
+          user: {
+            id: fullUser.id,
+            phoneNumber: fullUser.phoneNumber,
+            fullName: fullUser.fullName,
+            role: fullUser.role || 'USER',
+          },
+          store: fullUser.store
+            ? {
+                id: fullUser.store.id,
+                name: fullUser.store.name,
+              }
+            : null,
+        };
+      });
     } catch (err: any) {
       if (err instanceof UnauthorizedException) {
         throw err;
       }
-      throw new UnauthorizedException('Refresh token muddati tugagan yoki yaroqsiz');
+      throw err;
     }
+  }
+
+  /** Revokes the presented refresh token. Unknown/invalid tokens are ignored. */
+  async logout(refreshToken?: string): Promise<void> {
+    if (!refreshToken) return;
+
+    const tokenHash = hashRefreshToken(refreshToken);
+    const existing = await this.prisma.refreshToken.findUnique({ where: { tokenHash } });
+    if (existing) {
+      if (!existing.revokedAt) {
+        await this.prisma.refreshToken.updateMany({
+          where: { id: existing.id, revokedAt: null },
+          data: { revokedAt: new Date() },
+        });
+      }
+      return;
+    }
+
+    // Legacy token without a DB row: persist a revoked row so it cannot be
+    // rotated later. Invalid tokens are simply ignored (logout is idempotent).
+    try {
+      const payload: any = this.jwtService.verify(refreshToken, { secret: getRefreshSecret() });
+      if (payload?.tokenType !== 'refresh' || !payload.sub) return;
+
+      const user = await this.prisma.user.findUnique({
+        where: { id: payload.sub },
+        select: { id: true },
+      });
+      if (!user) return;
+
+      const expiresAt =
+        typeof payload.exp === 'number' ? new Date(payload.exp * 1000) : refreshTokenExpiry();
+      await this.prisma.refreshToken.createMany({
+        data: [
+          {
+            tokenHash,
+            userId: payload.sub,
+            expiresAt,
+            revokedAt: new Date(),
+          },
+        ],
+        skipDuplicates: true,
+      });
+    } catch {
+      // Invalid/expired token or infrastructure error: logout stays idempotent.
+    }
+  }
+
+  async cleanupExpiredRefreshTokens(): Promise<number> {
+    const now = new Date();
+    // Keep non-expired revoked rows so refresh-token reuse can still be detected.
+    // Only expired rows are removed; active sessions are never touched.
+    const result = await this.prisma.refreshToken.deleteMany({
+      where: { expiresAt: { lt: now } },
+    });
+    return result.count;
   }
 
   async getProfile(userId: string) {
@@ -436,20 +625,32 @@ export class AuthService {
       storeUpdateData.address = storeAddressToUpdate;
     }
 
-    const updatedUser = await this.prisma.user.update({
-      where: { id: userId },
-      data: {
-        ...(dto.fullName && { fullName: dto.fullName }),
-        ...(dto.phoneNumber && { phoneNumber: dto.phoneNumber }),
-        ...(telegramIdToUpdate !== undefined && { telegramId: telegramIdToUpdate }),
-        ...(passwordHash && { passwordHash }),
-        ...(Object.keys(storeUpdateData).length > 0 && {
-          store: {
-            update: storeUpdateData,
-          },
-        }),
-      },
-      include: { store: true },
+    const passwordChangedAt = passwordHash ? new Date() : undefined;
+    const updatedUser = await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.user.update({
+        where: { id: userId },
+        data: {
+          ...(dto.fullName && { fullName: dto.fullName }),
+          ...(dto.phoneNumber && { phoneNumber: dto.phoneNumber }),
+          ...(telegramIdToUpdate !== undefined && { telegramId: telegramIdToUpdate }),
+          ...(passwordHash && { passwordHash, refreshTokensRevokedAt: passwordChangedAt }),
+          ...(Object.keys(storeUpdateData).length > 0 && {
+            store: {
+              update: storeUpdateData,
+            },
+          }),
+        },
+        include: { store: true },
+      });
+
+      if (passwordChangedAt) {
+        await tx.refreshToken.updateMany({
+          where: { userId, revokedAt: null },
+          data: { revokedAt: passwordChangedAt },
+        });
+      }
+
+      return updated;
     });
 
     const token = this.jwtService.sign(
@@ -481,6 +682,16 @@ export class AuthService {
     };
   }
 
+  // resetCode is stored as an HMAC hash, never as plain text.
+  private hashResetCode(phoneNumber: string, code: string): string {
+    const secret = (
+      process.env.OTP_SECRET ||
+      process.env.JWT_SECRET ||
+      'temirdaftar-reset-secret'
+    ).trim();
+    return createHmac('sha256', secret).update(`${phoneNumber}:PASSWORD_RESET:${code}`).digest('hex');
+  }
+
   async forgotPassword(phoneNumber: string) {
     const user = await this.prisma.user.findUnique({
       where: { phoneNumber },
@@ -503,7 +714,7 @@ export class AuthService {
     await this.prisma.user.update({
       where: { id: user.id },
       data: {
-        resetCode: code,
+        resetCode: this.hashResetCode(phoneNumber, code),
         resetCodeExpiresAt: expiresAt,
       },
     });
@@ -530,35 +741,58 @@ export class AuthService {
       throw new NotFoundException('Foydalanuvchi topilmadi');
     }
 
-    // OTP moduli orqali tasdiqlangan holat: kod allaqachon Telegram OTP'da tekshirilgan
-    // ('__OTP_VERIFIED__' maxsus belgisi bilan keladi)
-    const otpVerified = code === '__OTP_VERIFIED__';
-
-    if (!otpVerified) {
-      if (!user.resetCode || user.resetCode !== code) {
-        throw new ConflictException('Tasdiqlash kodi notoʻgʻri');
-      }
-
-      if (user.resetCodeExpiresAt && user.resetCodeExpiresAt < new Date()) {
-        throw new ConflictException('Tasdiqlash kodining muddati tugagan. Iltimos, yangidan soʻrang.');
-      }
+    if (!user.resetCode || user.resetCode !== this.hashResetCode(phoneNumber, code)) {
+      throw new ConflictException('Tasdiqlash kodi notoʻgʻri');
     }
 
-    if (newPassword.length < 6) {
+    if (user.resetCodeExpiresAt && user.resetCodeExpiresAt < new Date()) {
+      throw new ConflictException('Tasdiqlash kodining muddati tugagan. Iltimos, yangidan soʻrang.');
+    }
+
+    await this.applyNewPassword(user.id, newPassword);
+    return { message: 'Parolingiz muvaffaqiyatli yangilandi. Yangi parol bilan tizimga kirishingiz mumkin.' };
+  }
+
+  /**
+   * Internal password update used ONLY after the OTP module has verified the code.
+   * It is not exposed by any public controller route.
+   */
+  async setPasswordAfterOtp(phoneNumber: string, newPassword: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { phoneNumber },
+    });
+
+    if (!user) {
+      throw new NotFoundException('Foydalanuvchi topilmadi');
+    }
+
+    await this.applyNewPassword(user.id, newPassword);
+    return { message: 'Parolingiz muvaffaqiyatli yangilandi. Yangi parol bilan tizimga kirishingiz mumkin.' };
+  }
+
+  private async applyNewPassword(userId: string, newPassword: string) {
+    if (!newPassword || newPassword.length < 6) {
       throw new ConflictException('Parol kamida 6 ta belgidan iborat boʻlishi kerak');
     }
 
     const passwordHash = await bcrypt.hash(newPassword, 10);
+    const now = new Date();
 
-    await this.prisma.user.update({
-      where: { id: user.id },
-      data: {
-        passwordHash,
-        resetCode: null,
-        resetCodeExpiresAt: null,
-      },
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: userId },
+        data: {
+          passwordHash,
+          resetCode: null,
+          resetCodeExpiresAt: null,
+          refreshTokensRevokedAt: now,
+        },
+      });
+
+      await tx.refreshToken.updateMany({
+        where: { userId, revokedAt: null },
+        data: { revokedAt: now },
+      });
     });
-
-    return { message: 'Parolingiz muvaffaqiyatli yangilandi. Yangi parol bilan tizimga kirishingiz mumkin.' };
   }
 }

@@ -8,6 +8,40 @@
 }
 
 /* ============================================================
+   Base theme styles — light/dark butun ilova uchun bir xil
+   ============================================================ */
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  background-color: #f9fafb;
+  color: #111827;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+html.dark body {
+  background-color: #020617;
+  color: #f1f5f9;
+}
+
+/* Klaviatura fokusi koʻrinadigan boʻlsin (accessibility) */
+:focus-visible {
+  outline: 2px solid #6366f1;
+  outline-offset: 2px;
+}
+
+select,
+option {
+  color: inherit;
+}
+
+
+/* ============================================================
    Mobil qurilmalar uchun umumiy yaxshilanishlar
    ============================================================ */
 

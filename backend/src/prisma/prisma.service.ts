@@ -109,30 +109,52 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
       if (userWithTargetPhone) {
         designatedAdminId = userWithTargetPhone.id;
         const updateData: any = { role: 'SUPER_ADMIN', isBlocked: false };
-        if (targetPassword) {
+        let passwordChanged = false;
+        if (targetPassword && !(await bcrypt.compare(targetPassword, userWithTargetPhone.passwordHash))) {
           updateData.passwordHash = await bcrypt.hash(targetPassword, 10);
+          updateData.refreshTokensRevokedAt = new Date();
+          passwordChanged = true;
         }
         if (adminTelegramId && !userWithTargetPhone.telegramId) {
           updateData.telegramId = adminTelegramId;
         }
-        await this.user.update({
-          where: { id: userWithTargetPhone.id },
-          data: updateData,
+        await this.$transaction(async (tx) => {
+          await tx.user.update({
+            where: { id: userWithTargetPhone.id },
+            data: updateData,
+          });
+          if (passwordChanged) {
+            await tx.refreshToken.updateMany({
+              where: { userId: userWithTargetPhone.id, revokedAt: null },
+              data: { revokedAt: updateData.refreshTokensRevokedAt },
+            });
+          }
         });
         console.log(`[SuperAdmin Init] User with phone ${effectivePhone} verified as the sole SUPER_ADMIN.`);
       } else if (existingSuperAdmin) {
         // Phone changed in environment variables! Update existing super admin to the new phone number
         designatedAdminId = existingSuperAdmin.id;
         const updateData: any = { phoneNumber: effectivePhone, isBlocked: false };
-        if (targetPassword) {
+        let passwordChanged = false;
+        if (targetPassword && !(await bcrypt.compare(targetPassword, existingSuperAdmin.passwordHash))) {
           updateData.passwordHash = await bcrypt.hash(targetPassword, 10);
+          updateData.refreshTokensRevokedAt = new Date();
+          passwordChanged = true;
         }
         if (adminTelegramId) {
           updateData.telegramId = adminTelegramId;
         }
-        await this.user.update({
-          where: { id: existingSuperAdmin.id },
-          data: updateData,
+        await this.$transaction(async (tx) => {
+          await tx.user.update({
+            where: { id: existingSuperAdmin.id },
+            data: updateData,
+          });
+          if (passwordChanged) {
+            await tx.refreshToken.updateMany({
+              where: { userId: existingSuperAdmin.id, revokedAt: null },
+              data: { revokedAt: updateData.refreshTokensRevokedAt },
+            });
+          }
         });
         console.log(`[SuperAdmin Init] Updated existing SUPER_ADMIN phone number from ${existingSuperAdmin.phoneNumber} to ${targetPhone}.`);
       } else {

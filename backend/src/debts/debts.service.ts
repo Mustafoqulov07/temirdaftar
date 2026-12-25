@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateDebtDto } from './dto/create-debt.dto';
 
@@ -7,6 +7,15 @@ export class DebtsService {
   constructor(private prisma: PrismaService) {}
 
   async create(storeId: string, dto: CreateDebtDto) {
+    if (!dto.items || dto.items.length === 0) {
+      throw new BadRequestException('Qarz tarkibi boʻsh boʻlishi mumkin emas');
+    }
+
+    const dueDate = new Date(dto.dueDate);
+    if (isNaN(dueDate.getTime())) {
+      throw new BadRequestException('Muddat muddati notoʻgʻri');
+    }
+
     // Mijoz ushbu do'konga tegishli ekanligini tekshiramiz (xavfsizlik uchun)
     const customer = await this.prisma.customer.findFirst({
       where: { id: dto.customerId, storeId, deletedAt: null },
@@ -70,14 +79,14 @@ export class DebtsService {
       });
 
       // API javobi uchun kutilgan formatda qaytaramiz
-      const totalAmount = debtItems.reduce(
+      const total = debtItems.reduce(
         (sum, item) => sum + Number(item.quantity) * Number(item.pricePerUnit),
         0,
       );
 
       return {
         ...newDebt,
-        totalAmount,
+        total,
         items: debtItems.map((item) => ({
           id: item.id,
           debtId: item.debtId,

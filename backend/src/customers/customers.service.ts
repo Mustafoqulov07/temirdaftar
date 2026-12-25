@@ -2,7 +2,7 @@ import { Injectable, NotFoundException, ConflictException, BadRequestException }
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateCustomerDto } from './dto/create-customer.dto';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
-import { netDebtOf, debtTotalOf, withSerializableRetry } from '../common/debt-math';
+import { netDebtOf, debtTotalOf, round2, withSerializableRetry } from '../common/debt-math';
 
 @Injectable()
 export class CustomersService {
@@ -170,7 +170,7 @@ export class CustomersService {
         serialId: customer.serialId,
         fullName: customer.fullName,
         phoneNumber: customer.phoneNumber,
-        totalDebt: totalDebtAmount - totalPaymentAmount,
+        totalDebt: round2(totalDebtAmount - totalPaymentAmount),
         lastActivityAt: customer.lastActivityAt,
         createdAt: customer.createdAt,
       },

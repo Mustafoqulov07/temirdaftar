@@ -52,7 +52,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // qayta yuklaymiz. Aks holda sahifa refresh qilinganda user = null bo'lib qoladi
     // (masalan SUPER_ADMIN admin sahifasiga qayta kira olmasdi).
     const restoreSession = async () => {
-      const storedToken = localStorage.getItem('token');
+      let storedToken = localStorage.getItem('token');
+
+      // No local token: try the httpOnly refresh cookie (long-lived session).
+      if (!storedToken) {
+        try {
+          const refreshRes = await api.post('/auth/refresh', {});
+          const newToken = refreshRes.data?.token || refreshRes.data?.accessToken;
+          if (newToken) {
+            storedToken = newToken;
+            setApiToken(newToken);
+            setToken(newToken);
+          }
+        } catch {
+          // No valid cookie session — stay logged out.
+          finishLoading();
+          return;
+        }
+      }
+
       if (!storedToken) {
         finishLoading();
         return;

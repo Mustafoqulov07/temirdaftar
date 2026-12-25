@@ -11,9 +11,26 @@ import { TelegramModule } from '../telegram/telegram.module';
   imports: [
     PassportModule,
     forwardRef(() => TelegramModule),
-    JwtModule.register({
-      secret: (process.env['JWT_SECRET'] || 'qarzdor-secret-key-123').trim(),
-      signOptions: { expiresIn: '1h' },
+    JwtModule.registerAsync({
+      // Read the secret when the module is created, not when this file is imported.
+      // Tests and deployment tools set JWT_SECRET before the Nest app starts.
+      useFactory: () => {
+        const secret = (process.env['JWT_SECRET'] || '').trim();
+        if (!secret) {
+          if (process.env.NODE_ENV === 'production') {
+            throw new Error('JWT_SECRET environment variable is required in production');
+          }
+          console.warn('JWT_SECRET not set; using insecure development fallback. Do not use in production.');
+          return {
+            secret: 'qarzdor-secret-key-123',
+            signOptions: { expiresIn: '1h' },
+          };
+        }
+        return {
+          secret,
+          signOptions: { expiresIn: '1h' },
+        };
+      },
     }),
   ],
   controllers: [AuthController],

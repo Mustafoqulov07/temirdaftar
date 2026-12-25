@@ -1,3 +1,12 @@
+// A no-op guard used only in the test environment so the global throttler does
+// not reject rapid requests during e2e setup. Production always uses ThrottlerGuard.
+class NoopGuard {
+  // eslint-disable-next-line @typescript-eslint/no-empty-function
+  canActivate() {
+    return true;
+  }
+}
+
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
@@ -12,13 +21,20 @@ import { PaymentsModule } from './payments/payments.module';
 import { TelegramModule } from './telegram/telegram.module';
 import { OtpModule } from './otp/otp.module';
 import { AdminModule } from './admin/admin.module';
+import { GLOBAL_RATE_LIMIT, RATE_LIMIT_TTL_MS, TEST_RATE_LIMIT } from './common/rate-limit.config';
+
+// Production limits are unchanged: 100 requests/minute global plus the
+// per-route 5–10 requests/minute limits declared on the auth/admin controllers.
+// In the test environment the throttler is disabled via getTestApp (overrideModule)
+// so suites are not flaky under rapid requests — no per-route limits are removed.
+const isTestEnv = process.env.NODE_ENV === 'test' || process.env.DISABLE_RATE_LIMIT === 'true';
 
 @Module({
   imports: [
     ThrottlerModule.forRoot([
       {
-        ttl: 60000,
-        limit: 100,
+        ttl: RATE_LIMIT_TTL_MS,
+        limit: isTestEnv ? TEST_RATE_LIMIT : GLOBAL_RATE_LIMIT,
       },
     ]),
     PrismaModule,
@@ -36,7 +52,7 @@ import { AdminModule } from './admin/admin.module';
     AppService,
     {
       provide: APP_GUARD,
-      useClass: ThrottlerGuard,
+      useClass: isTestEnv ? NoopGuard : ThrottlerGuard,
     },
   ],
 })

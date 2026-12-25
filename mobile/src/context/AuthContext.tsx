@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import api, { setUnauthorizedHandler, saveTokens, clearAuth } from '@/services/api';
+import api, { setUnauthorizedHandler, saveTokens, clearAuth, getRefreshToken, ensureAccessToken, getToken } from '@/services/api';
 
 interface User {
   id: string;
@@ -58,13 +58,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     const loadAuth = async () => {
       try {
-        const [storedToken, storedUser, storedStore] = await AsyncStorage.multiGet([
-          'token',
+        const [storedUser, storedStore] = await AsyncStorage.multiGet([
           'user',
           'store',
         ]);
 
-        if (storedToken[1] && storedUser[1]) {
+        let storedToken = await getToken();
+        if (!storedToken) {
+          storedToken = await ensureAccessToken();
+        }
+
+        if (storedToken && storedUser[1]) {
           const parsedUser = JSON.parse(storedUser[1]);
           const parsedStore = storedStore[1] ? JSON.parse(storedStore[1]) : null;
           setUser(parsedUser);
@@ -84,6 +88,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             }
           } catch {
             // 401 emas bo'lsa (masalan tarmoq xatosi) — saqlangan sessiya bilan davom etamiz
+          }
+        } else if (storedToken) {
+          // Access token is memory-only, so a restart can have a refresh-derived
+          // token without cached user data. Restore the profile from the backend.
+          try {
+            const profile = await api.get('/auth/profile');
+            if (profile?.user) {
+              setUser(profile.user);
+              await AsyncStorage.setItem('user', JSON.stringify(profile.user));
+            }
+            if (profile?.store) {
+              setStore(profile.store);
+              await AsyncStorage.setItem('store', JSON.stringify(profile.store));
+            }
+          } catch {
+            await clearAuth();
+            setUser(null);
+            setStore(null);
           }
         }
       } catch (e) {
@@ -171,8 +193,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   const logout = useCallback(async () => {
-    // Backend sessiyasini yopishga urinamiz — xato bo'lsa ham davom etamiz
-    api.post('/auth/logout', {}).catch(() => {});
+    // Backend sessiyasini yopamiz: mobil cookie ishlatmagani uchun refresh tokenni body'da yuboramiz
+    const refreshToken = await getRefreshToken();
+    api.post('/auth/logout', refreshToken ? { refreshToken } : {}).catch(() => {});
     setUnauthorizedHandler(null);
     // AsyncStorage'dagi token/user/store'ni ham tozalash — aks holda sessiya "tiriladi"
     await clearAuth();

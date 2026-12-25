@@ -8,7 +8,15 @@
  * - Qayta yuborish cooldown va urinishlar limiti brute force'ga qarshi
  */
 import { randomInt, createHmac } from 'crypto';
-import { Injectable, Inject, forwardRef } from '@nestjs/common';
+import {
+  ConflictException,
+  HttpException,
+  HttpStatus,
+  Injectable,
+  Inject,
+  NotFoundException,
+  forwardRef,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { TelegramService } from '../telegram/telegram.service';
 
@@ -117,11 +125,10 @@ export class OtpService {
     const lastSent = this.lastSentAtByPhone.get(`${phone}:${purpose}`) || 0;
     if (Date.now() - lastSent < RESEND_COOLDOWN_MS) {
       const waitMs = RESEND_COOLDOWN_MS - (Date.now() - lastSent);
-      const err: any = new Error(
+      throw new HttpException(
         `Juda tez so'rov yubordingiz. ${Math.ceil(waitMs / 1000)} soniyadan keyin qayta urinib ko'ring.`,
+        HttpStatus.TOO_MANY_REQUESTS,
       );
-      err.status = 429;
-      throw err;
     }
 
     // Telegram ulangan foydalanuvchini topamiz
@@ -133,16 +140,12 @@ export class OtpService {
     // - REGISTER: foydalanuvchi allaqachon mavjud bo'lsa ma'no yo'q
     // - LOGIN / PASSWORD_RESET: foydalanuvchi mavjud bo'lishi shart
     if (purpose === 'REGISTER' && user) {
-      const err: any = new Error(
+      throw new ConflictException(
         'Bu telefon raqam allaqachon ro‘yxatdan o‘tgan. Tizimga kirishingiz mumkin.',
       );
-      err.status = 409;
-      throw err;
     }
     if (purpose !== 'REGISTER' && !user) {
-      const err: any = new Error('Ushbu telefon raqamli foydalanuvchi topilmadi.');
-      err.status = 404;
-      throw err;
+      throw new NotFoundException('Ushbu telefon raqamli foydalanuvchi topilmadi.');
     }
 
     let telegramId = user?.telegramId || null;
@@ -204,9 +207,10 @@ export class OtpService {
     if (!sent) {
       // Yuborib bo'lmadi — xato qaytaramiz, foydalanuvchi 45s cooldown'dan keyin qayta urinadi
       this.entries.delete(otpId);
-      const err: any = new Error('Kodni Telegram orqali yuborib boʻlmadi. Keyinroq qayta urinib koʻring.');
-      err.status = 502;
-      throw err;
+      throw new HttpException(
+        'Kodni Telegram orqali yuborib boʻlmadi. Keyinroq qayta urinib koʻring.',
+        HttpStatus.BAD_GATEWAY,
+      );
     }
 
     return {

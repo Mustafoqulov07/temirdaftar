@@ -13,13 +13,15 @@ export default function TabsLayout() {
         tabBarStyle: {
           backgroundColor: '#fff',
           borderTopColor: '#E5E7EB',
-          paddingBottom: Platform.OS === 'ios' ? 24 : 8,
-          paddingTop: 8,
-          height: Platform.OS === 'ios' ? 84 : 64,
+          paddingBottom: Platform.OS === 'ios' ? 24 : 10,
+          paddingTop: 6,
+          height: Platform.OS === 'ios' ? 88 : 76,
         },
         tabBarLabelStyle: {
           fontSize: 12,
           fontWeight: '600',
+          lineHeight: 16,
+          flexShrink: 0,
         },
         headerStyle: {
           backgroundColor: '#fff',
@@ -31,25 +33,34 @@ export default function TabsLayout() {
         headerShadowVisible: false,
       }}
     >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: 'Dashboard',
-          tabBarLabel: 'Bosh sahifa',
-          tabBarIcon: ({ color, size }) => (
-            <TabIcon name="home" color={color} size={size} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="customers"
-        options={{
-          title: 'Mijozlar',
-          tabBarIcon: ({ color, size }) => (
-            <TabIcon name="people" color={color} size={size} />
-          ),
-        }}
-      />
+      {/* Super Admin panelida doʻkon tablari koʻrinmaydi */}
+      {isSuperAdmin ? (
+        <Tabs.Screen name="index" options={{ href: null }} />
+      ) : (
+        <Tabs.Screen
+          name="index"
+          options={{
+            title: 'Dashboard',
+            tabBarLabel: 'Bosh sahifa',
+            tabBarIcon: ({ color, size }) => (
+              <TabIcon name="home" color={color} size={size} />
+            ),
+          }}
+        />
+      )}
+      {isSuperAdmin ? (
+        <Tabs.Screen name="customers" options={{ href: null }} />
+      ) : (
+        <Tabs.Screen
+          name="customers"
+          options={{
+            title: 'Mijozlar',
+            tabBarIcon: ({ color, size }) => (
+              <TabIcon name="people" color={color} size={size} />
+            ),
+          }}
+        />
+      )}
       {/* Faqat SUPER_ADMIN uchun — oddiy foydalanuvchidan butunlay yashiriladi */}
       {isSuperAdmin ? (
         <Tabs.Screen

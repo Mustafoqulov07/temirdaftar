@@ -235,7 +235,7 @@ export const CustomerDetail: React.FC = () => {
       await api.delete(`/customers/${id}`);
       showToast("Mijoz muvaffaqiyatli o'chirildi", 'success');
       setDeleteModalOpen(false);
-      navigate('/customers');
+      navigate('/dashboard/customers');
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Mijozni oʻchirishda xatolik yuz berdi', 'error');
     }
@@ -282,16 +282,16 @@ export const CustomerDetail: React.FC = () => {
   };
 
   const getDebtStatus = (item: HistoryItem) => {
-    if (item.isPaid) return { text: 'Toʻlangan', classes: 'bg-emerald-50 text-emerald-700' };
-    if (!item.dueDate) return { text: 'Kutilmoqda', classes: 'bg-gray-100 text-gray-700' };
+    if (item.isPaid) return { text: 'Toʻlangan', classes: 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' };
+    if (!item.dueDate) return { text: 'Kutilmoqda', classes: 'bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-300' };
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const dueDate = new Date(item.dueDate);
-    if (isNaN(dueDate.getTime())) return { text: 'Kutilmoqda', classes: 'bg-gray-100 text-gray-700' };
+    if (isNaN(dueDate.getTime())) return { text: 'Kutilmoqda', classes: 'bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-300' };
     if (dueDate < today) {
-      return { text: 'Muddati oʻtgan', classes: 'bg-red-50 text-red-700' };
+      return { text: 'Muddati oʻtgan', classes: 'bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-400' };
     }
-    return { text: 'Kutilmoqda', classes: 'bg-gray-100 text-gray-700' };
+    return { text: 'Kutilmoqda', classes: 'bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-300' };
   };
 
   if (loading) {
@@ -306,11 +306,11 @@ export const CustomerDetail: React.FC = () => {
   if (error || !customer) {
     return (
       <div className="space-y-4">
-        <Link to="/customers" className="inline-flex items-center text-sm font-semibold text-indigo-600 hover:text-indigo-800">
-          <ChevronLeftIcon className="w-4 h-4 mr-1" /> Back
+        <Link to="/dashboard/customers" className="inline-flex items-center text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300">
+          <ChevronLeftIcon className="w-4 h-4 mr-1" /> Orqaga
         </Link>
-        <div className="bg-red-50 p-6 rounded-2xl border border-red-100 text-center">
-          <p className="text-red-700 font-medium">{error || 'Mijoz topilmadi.'}</p>
+        <div className="bg-red-50 dark:bg-red-500/10 p-6 rounded-2xl border border-red-100 dark:border-red-500/20 text-center">
+          <p className="text-red-700 dark:text-red-400 font-medium">{error || 'Mijoz topilmadi.'}</p>
         </div>
       </div>
     );
@@ -320,20 +320,20 @@ export const CustomerDetail: React.FC = () => {
     <div className="space-y-6">
       {/* Navigation and Actions */}
       <div className="flex items-center justify-between">
-        <Link to="/customers" className="inline-flex items-center text-sm font-semibold text-gray-600 hover:text-indigo-600">
+        <Link to="/dashboard/customers" className="inline-flex items-center text-sm font-semibold text-gray-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400">
           <ChevronLeftIcon className="w-4 h-4 mr-1" /> Mijozlar
         </Link>
         <div className="flex space-x-2">
           <button
             onClick={() => setEditModalOpen(true)}
-            className="p-2 border border-gray-200 text-gray-600 rounded-xl hover:bg-gray-50 transition-all duration-200"
+            className="p-2 border border-gray-200 dark:border-slate-700 text-gray-600 dark:text-slate-300 rounded-xl hover:bg-gray-50 dark:hover:bg-slate-800 transition-all duration-200"
             title="Tahrirlash"
           >
             <PencilSquareIcon className="w-5 h-5" />
           </button>
           <button
             onClick={() => setDeleteModalOpen(true)}
-            className="p-2 border border-red-100 text-red-600 rounded-xl hover:bg-red-50 transition-all duration-200"
+            className="p-2 border border-red-100 dark:border-red-500/30 text-red-600 dark:text-red-400 rounded-xl hover:bg-red-50 dark:hover:bg-red-500/10 transition-all duration-200"
             title="Mijozni o'chirish"
           >
             <TrashIcon className="w-5 h-5" />
@@ -342,11 +342,11 @@ export const CustomerDetail: React.FC = () => {
       </div>
 
       {/* Customer Profile Card */}
-      <div className="bg-white dark:bg-slate-900 rounded-3xl border border-gray-100 shadow-sm p-6 sm:p-8 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+      <div className="bg-white dark:bg-slate-900 rounded-3xl border border-gray-100 dark:border-slate-800 shadow-sm p-6 sm:p-8 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
         <div className="space-y-2">
           <div className="flex items-center space-x-2.5 flex-wrap gap-y-1">
-            <h2 className="text-2xl font-black text-gray-900 leading-tight">{customer.fullName}</h2>
-            <span className="text-xs font-mono bg-gray-100 px-2 py-0.5 rounded text-gray-500 shrink-0" title="Mijoz ID raqami">
+            <h2 className="text-2xl font-black text-gray-900 dark:text-white leading-tight">{customer.fullName}</h2>
+            <span className="text-xs font-mono bg-gray-100 dark:bg-slate-800 px-2 py-0.5 rounded text-gray-500 dark:text-slate-300 shrink-0" title="Mijoz ID raqami">
               ID: {customer.serialId}
             </span>
           </div>
@@ -361,8 +361,8 @@ export const CustomerDetail: React.FC = () => {
           <p className="text-xs text-gray-400 font-medium">Qoʻshilgan sana: {formatDate(customer.createdAt)}</p>
         </div>
 
-        <div className="bg-gray-50 p-5 rounded-2xl border border-gray-100 flex flex-col justify-center min-w-[200px]">
-          <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Umumiy Qarz Balance</span>
+        <div className="bg-gray-50 dark:bg-slate-800/60 p-5 rounded-2xl border border-gray-100 dark:border-slate-700 flex flex-col justify-center min-w-[200px]">
+          <span className="text-xs font-semibold text-gray-400 dark:text-slate-400 uppercase tracking-wider">Umumiy qarz balansi</span>
           <span className={`text-2xl font-black mt-1 ${customer.totalDebt > 0 ? 'text-red-600' : customer.totalDebt < 0 ? 'text-emerald-600' : 'text-gray-400'}`}>
             {formatMoney(customer.totalDebt)}
           </span>
@@ -377,20 +377,20 @@ export const CustomerDetail: React.FC = () => {
             className="flex items-center justify-center space-x-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-4 px-6 rounded-2xl shadow-md hover:shadow-indigo-200 transition-all duration-200 text-base cursor-pointer"
           >
             <PlusIcon className="w-5 h-5 text-white" />
-            <span>+ Qarz yozish</span>
+            <span>Qarz yozish</span>
           </button>
           <button
             onClick={() => setPaymentModalOpen(true)}
             className="flex items-center justify-center space-x-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-4 px-6 rounded-2xl shadow-md hover:shadow-emerald-200 transition-all duration-200 text-base cursor-pointer"
           >
             <MinusIcon className="w-5 h-5 text-white" />
-            <span>+ Toʻlov qabul qilish</span>
+            <span>Toʻlov qabul qilish</span>
           </button>
         </div>
         {Number(customer.totalDebt) > 0 && (
           <button
             onClick={() => setResetConfirmOpen(true)}
-            className="w-full flex items-center justify-center space-x-2 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 font-bold py-3.5 px-6 rounded-2xl transition-all duration-200 text-sm cursor-pointer shadow-sm"
+            className="w-full flex items-center justify-center space-x-2 bg-amber-50 dark:bg-amber-500/10 hover:bg-amber-100 dark:hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 font-bold py-3.5 px-6 rounded-2xl transition-all duration-200 text-sm cursor-pointer shadow-sm"
           >
             <span>🔄 Qarzni 0 ga tushirish (Nollashtirish)</span>
           </button>
@@ -398,8 +398,8 @@ export const CustomerDetail: React.FC = () => {
       </div>
 
       {/* History log */}
-      <div className="bg-white dark:bg-slate-900 rounded-3xl border border-gray-100 shadow-sm p-6 space-y-6">
-        <h3 className="text-lg font-bold text-gray-900 border-b border-gray-100 pb-3">Qarzlar va toʻlovlar tarixi</h3>
+      <div className="bg-white dark:bg-slate-900 rounded-3xl border border-gray-100 dark:border-slate-800 shadow-sm p-6 space-y-6">
+        <h3 className="text-lg font-bold text-gray-900 dark:text-white border-b border-gray-100 dark:border-slate-800 pb-3">Qarzlar va toʻlovlar tarixi</h3>
 
         <div className="space-y-4">
           {history.length === 0 ? (
@@ -409,14 +409,14 @@ export const CustomerDetail: React.FC = () => {
               const isDebt = item.type === 'DEBT';
               const status = isDebt ? getDebtStatus(item) : null;
               return (
-                <div key={item.id} className="bg-gray-50/50 hover:bg-gray-50 p-4 sm:p-5 rounded-2xl border border-gray-100 flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all duration-200">
+                <div key={item.id} className="bg-gray-50/50 dark:bg-slate-800/40 hover:bg-gray-50 dark:hover:bg-slate-800/70 p-4 sm:p-5 rounded-2xl border border-gray-100 dark:border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all duration-200">
                   <div className="flex items-start space-x-3.5 min-w-0">
-                    <div className={`p-2.5 rounded-xl shrink-0 ${isDebt ? 'bg-red-50 text-red-600' : 'bg-emerald-50 text-emerald-600'}`}>
+                    <div className={`p-2.5 rounded-xl shrink-0 ${isDebt ? 'bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400' : 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'}`}>
                       {isDebt ? <ShoppingBagIcon className="w-6 h-6" /> : <CreditCardIcon className="w-6 h-6" />}
                     </div>
                     <div className="space-y-1 min-w-0">
                       <div className="flex items-center space-x-2 flex-wrap gap-y-1">
-                        <span className="text-sm font-bold text-gray-900">
+                        <span className="text-sm font-bold text-gray-900 dark:text-white">
                           {isDebt ? 'Qarz' : 'Toʻlov qabul qilindi'}
                         </span>
                         <span className="text-xs text-gray-400 font-medium">({formatDate(item.date)})</span>
@@ -429,10 +429,10 @@ export const CustomerDetail: React.FC = () => {
                       
                       {/* Products detail if it's a debt */}
                       {isDebt && item.items && item.items.length > 0 && (
-                        <div className="text-xs text-gray-600 font-medium">
+                        <div className="text-xs text-gray-600 dark:text-slate-300 font-medium">
                           {item.items.map((prod, idx) => (
                             <div key={idx} className="flex items-center flex-wrap">
-                              🛍️ <span className="font-bold text-gray-800 ml-1">{prod.productName}</span>: {prod.quantity} dona × {formatMoney(prod.pricePerUnit)}
+                              🛍️ <span className="font-bold text-gray-800 dark:text-slate-100 ml-1">{prod.productName}</span>: {prod.quantity} dona × {formatMoney(prod.pricePerUnit)}
                             </div>
                           ))}
                         </div>
@@ -468,7 +468,7 @@ export const CustomerDetail: React.FC = () => {
       {editModalOpen && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/50 backdrop-blur-sm">
           <div className="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl max-w-sm w-full p-5 sm:p-6 shadow-2xl border border-gray-100 dark:border-slate-800 space-y-4 max-h-[92vh] overflow-y-auto">
-            <h3 className="text-lg font-bold text-gray-900">Mijoz maʻlumotlarini tahrirlash</h3>
+            <h3 className="text-lg font-bold text-gray-900 dark:text-white">Mijoz maʻlumotlarini tahrirlash</h3>
 
             {editModalError && (
               <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs font-semibold text-red-700 flex items-start space-x-2 animate-slide-in">
@@ -479,17 +479,17 @@ export const CustomerDetail: React.FC = () => {
 
             <form onSubmit={handleEditSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1">Mijoz ismi</label>
+                <label className="block text-xs font-semibold text-gray-600 dark:text-slate-300 mb-1">Mijoz ismi</label>
                 <input
                   type="text"
                   required
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm text-gray-900"
+                  className="w-full px-3 py-2 border border-gray-300 dark:border-slate-700 dark:bg-slate-800 dark:text-white rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm text-gray-900"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1">Telefon raqami</label>
+                <label className="block text-xs font-semibold text-gray-600 dark:text-slate-300 mb-1">Telefon raqami</label>
                 <input
                   type="text"
                   value={editPhone}
@@ -498,10 +498,10 @@ export const CustomerDetail: React.FC = () => {
                     e.target.setSelectionRange(len, len);
                   }}
                   onChange={handlePhoneChange}
-                  className={`w-full px-3 py-2 border rounded-xl text-sm text-gray-900 transition-all ${
+                  className={`w-full px-3 py-2 border rounded-xl text-sm text-gray-900 dark:bg-slate-800 dark:text-white transition-all ${
                     isOwnerPhone
                       ? 'border-red-500 ring-2 ring-red-100 bg-red-50/20'
-                      : 'border-gray-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500'
+                      : 'border-gray-300 dark:border-slate-700 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500'
                   }`}
                   placeholder="+998901234567"
                 />
@@ -519,7 +519,7 @@ export const CustomerDetail: React.FC = () => {
                     setEditModalOpen(false);
                     setEditModalError('');
                   }}
-                  className="flex-1 px-4 py-2 border border-gray-200 rounded-xl text-sm font-semibold text-gray-600 hover:bg-gray-50 transition-all duration-200"
+                  className="flex-1 px-4 py-2 border border-gray-200 dark:border-slate-700 rounded-xl text-sm font-semibold text-gray-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-800 transition-all duration-200"
                 >
                   Bekor qilish
                 </button>
@@ -540,22 +540,22 @@ export const CustomerDetail: React.FC = () => {
       {debtModalOpen && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/50 backdrop-blur-sm">
           <div className="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-gray-100 dark:border-slate-800 space-y-4 max-h-[92vh] overflow-y-auto">
-            <h3 className="text-lg font-bold text-gray-900">Yangi qarz yozish</h3>
+            <h3 className="text-lg font-bold text-gray-900 dark:text-white">Yangi qarz yozish</h3>
             <form onSubmit={handleAddDebtSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1">Mahsulot nomi</label>
+                <label className="block text-xs font-semibold text-gray-600 dark:text-slate-300 mb-1">Mahsulot nomi</label>
                 <input
                   type="text"
                   required
                   value={debtProduct}
                   onChange={(e) => setDebtProduct(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm text-gray-900"
+                  className="w-full px-3 py-2 border border-gray-300 dark:border-slate-700 dark:bg-slate-800 dark:text-white rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm text-gray-900"
                   placeholder="Guruch, yogʻ, un va h.k."
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 mb-1">Miqdori / Soni</label>
+                  <label className="block text-xs font-semibold text-gray-600 dark:text-slate-300 mb-1">Miqdori / Soni</label>
                   <input
                     type="number"
                     step="any"
@@ -563,38 +563,38 @@ export const CustomerDetail: React.FC = () => {
                     required
                     value={debtQty}
                     onChange={(e) => setDebtQty(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm text-gray-900"
+                    className="w-full px-3 py-2 border border-gray-300 dark:border-slate-700 dark:bg-slate-800 dark:text-white rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm text-gray-900"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 mb-1">Dona narxi (soʻmda)</label>
+                  <label className="block text-xs font-semibold text-gray-600 dark:text-slate-300 mb-1">Dona narxi (soʻmda)</label>
                   <input
                     type="number"
                     min="1"
                     required
                     value={debtPrice}
                     onChange={(e) => setDebtPrice(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm text-gray-900"
+                    className="w-full px-3 py-2 border border-gray-300 dark:border-slate-700 dark:bg-slate-800 dark:text-white rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm text-gray-900"
                     placeholder="12000"
                   />
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1">Toʻlov muddati</label>
+                <label className="block text-xs font-semibold text-gray-600 dark:text-slate-300 mb-1">Toʻlov muddati</label>
                 <input
                   type="date"
                   required
                   value={debtDueDate}
                   onChange={(e) => setDebtDueDate(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm text-gray-900"
+                  className="w-full px-3 py-2 border border-gray-300 dark:border-slate-700 dark:bg-slate-800 dark:text-white rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm text-gray-900"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1">Izoh (ixtiyoriy)</label>
+                <label className="block text-xs font-semibold text-gray-600 dark:text-slate-300 mb-1">Izoh (ixtiyoriy)</label>
                 <textarea
                   value={debtComment}
                   onChange={(e) => setDebtComment(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm text-gray-900"
+                  className="w-full px-3 py-2 border border-gray-300 dark:border-slate-700 dark:bg-slate-800 dark:text-white rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm text-gray-900"
                   rows={2}
                   placeholder="Eslatma yoki mahsulot tafsilotlari..."
                 />
@@ -603,7 +603,7 @@ export const CustomerDetail: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setDebtModalOpen(false)}
-                  className="flex-1 px-4 py-2 border border-gray-200 rounded-xl text-sm font-semibold text-gray-600 hover:bg-gray-50 transition-all duration-200"
+                  className="flex-1 px-4 py-2 border border-gray-200 dark:border-slate-700 rounded-xl text-sm font-semibold text-gray-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-800 transition-all duration-200"
                 >
                   Bekor qilish
                 </button>
@@ -623,26 +623,26 @@ export const CustomerDetail: React.FC = () => {
       {paymentModalOpen && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/50 backdrop-blur-sm">
           <div className="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl max-w-sm w-full p-5 sm:p-6 shadow-2xl border border-gray-100 dark:border-slate-800 space-y-4 max-h-[92vh] overflow-y-auto">
-            <h3 className="text-lg font-bold text-gray-900">Toʻlov qabul qilish</h3>
+            <h3 className="text-lg font-bold text-gray-900 dark:text-white">Toʻlov qabul qilish</h3>
             <form onSubmit={handleAddPaymentSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1">Toʻlov summasi (soʻmda)</label>
+                <label className="block text-xs font-semibold text-gray-600 dark:text-slate-300 mb-1">Toʻlov summasi (soʻmda)</label>
                 <input
                   type="number"
                   min="1"
                   required
                   value={paymentAmount}
                   onChange={(e) => setPaymentAmount(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm text-gray-900"
+                  className="w-full px-3 py-2 border border-gray-300 dark:border-slate-700 dark:bg-slate-800 dark:text-white rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm text-gray-900"
                   placeholder="50000"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1">Izoh (ixtiyoriy)</label>
+                <label className="block text-xs font-semibold text-gray-600 dark:text-slate-300 mb-1">Izoh (ixtiyoriy)</label>
                 <textarea
                   value={paymentComment}
                   onChange={(e) => setPaymentComment(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm text-gray-900"
+                  className="w-full px-3 py-2 border border-gray-300 dark:border-slate-700 dark:bg-slate-800 dark:text-white rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm text-gray-900"
                   rows={2}
                   placeholder="To'lov usuli, naqd, karta va h.k."
                 />
@@ -651,7 +651,7 @@ export const CustomerDetail: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setPaymentModalOpen(false)}
-                  className="flex-1 px-4 py-2 border border-gray-200 rounded-xl text-sm font-semibold text-gray-600 hover:bg-gray-50 transition-all duration-200"
+                  className="flex-1 px-4 py-2 border border-gray-200 dark:border-slate-700 rounded-xl text-sm font-semibold text-gray-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-800 transition-all duration-200"
                 >
                   Bekor qilish
                 </button>
@@ -672,11 +672,11 @@ export const CustomerDetail: React.FC = () => {
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/50 backdrop-blur-sm">
           <div className="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl max-w-sm w-full p-5 sm:p-6 shadow-2xl border border-gray-100 dark:border-slate-800 space-y-4 max-h-[92vh] overflow-y-auto">
             <div className="text-center space-y-2">
-              <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-red-50 text-red-600">
+              <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400">
                 <TrashIcon className="h-6 w-6" />
               </div>
-              <h3 className="text-lg font-bold text-gray-900">Mijozni oʻchirish</h3>
-              <p className="text-sm text-gray-500">
+              <h3 className="text-lg font-bold text-gray-900 dark:text-white">Mijozni oʻchirish</h3>
+              <p className="text-sm text-gray-500 dark:text-slate-400">
                 Haqiqatan ham ushbu mijozni va uning barcha qarz/toʻlovlar tarixini oʻchirmoqchisiz? Bu amalni ortga qaytarib boʻlmaydi.
               </p>
             </div>
@@ -684,7 +684,7 @@ export const CustomerDetail: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setDeleteModalOpen(false)}
-                className="flex-1 px-4 py-2 border border-gray-200 rounded-xl text-sm font-semibold text-gray-600 hover:bg-gray-50 transition-all duration-200"
+                className="flex-1 px-4 py-2 border border-gray-200 dark:border-slate-700 rounded-xl text-sm font-semibold text-gray-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-800 transition-all duration-200"
               >
                 Bekor qilish
               </button>
@@ -705,14 +705,14 @@ export const CustomerDetail: React.FC = () => {
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/50 backdrop-blur-sm">
           <div className="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl max-w-sm w-full p-5 sm:p-6 shadow-2xl border border-gray-100 dark:border-slate-800 space-y-4 max-h-[92vh] overflow-y-auto">
             <div className="text-center space-y-2">
-              <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-amber-50 text-amber-600">
+              <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400">
                 <ArrowPathIcon className="h-6 w-6 animate-spin-slow" />
               </div>
-              <h3 className="text-lg font-bold text-gray-900">Qarzni nollashtirish</h3>
-              <p className="text-sm text-gray-500">
+              <h3 className="text-lg font-bold text-gray-900 dark:text-white">Qarzni nollashtirish</h3>
+              <p className="text-sm text-gray-500 dark:text-slate-400">
                 Haqiqatan ham ushbu mijozning joriy qarzini ({formatMoney(customer.totalDebt)}) nollashtirmoqchisiz? 
               </p>
-              <p className="text-xs text-gray-400">
+              <p className="text-xs text-gray-400 dark:text-slate-500">
                 Bunda jami qarzga teng toʻlov avtomatik qabul qilinadi va mijoz balansi 0 ga tushadi.
               </p>
             </div>
@@ -720,7 +720,7 @@ export const CustomerDetail: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setResetConfirmOpen(false)}
-                className="flex-1 px-4 py-2 border border-gray-200 rounded-xl text-sm font-semibold text-gray-600 hover:bg-gray-50 transition-all duration-200"
+                className="flex-1 px-4 py-2 border border-gray-200 dark:border-slate-700 rounded-xl text-sm font-semibold text-gray-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-800 transition-all duration-200"
               >
                 Bekor qilish
               </button>

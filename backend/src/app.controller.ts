@@ -9,9 +9,4 @@ export class AppController {
   getHello() {
     return this.appService.getHello();
   }
-
-  @Get('stats')
-  getStats() {
-    return this.appService.getStats();
-  }
 }

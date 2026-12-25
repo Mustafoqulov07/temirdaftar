@@ -160,36 +160,42 @@ export class AdminService {
       payments: number;
     }> = [];
 
+    // 7 kunlik timeline — bitta so'rovda yuklab, xotirada kunlarga ajratamiz
+    // (avvalgi N+1 so'rovlar o'rniga 2 ta so'rov).
     const weekDays = ['Yak', 'Dush', 'Sesh', 'Chor', 'Pay', 'Jum', 'Shan'];
+    const timelineStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6, 0, 0, 0, 0);
+    const timelineEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+
+    const [timelineDebts, timelinePayments] = await Promise.all([
+      this.prisma.debt.findMany({
+        where: { deletedAt: null, createdAt: { gte: timelineStart, lte: timelineEnd } },
+        select: { createdAt: true, items: { select: { quantity: true, pricePerUnit: true } } },
+      }),
+      this.prisma.payment.findMany({
+        where: { deletedAt: null, paymentDate: { gte: timelineStart, lte: timelineEnd } },
+        select: { paymentDate: true, amount: true },
+      }),
+    ]);
+
     for (let i = 6; i >= 0; i--) {
-      const d = new Date();
-      d.setDate(d.getDate() - i);
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
       const startOfDay = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0);
       const endOfDay = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999);
 
-      const dayDebtItems = await this.prisma.debtItem.findMany({
-        where: {
-          debt: {
-            deletedAt: null,
-            createdAt: { gte: startOfDay, lte: endOfDay },
-          },
-        },
-        select: { quantity: true, pricePerUnit: true },
-      });
-
-      const dayPayments = await this.prisma.payment.aggregate({
-        where: {
-          deletedAt: null,
-          paymentDate: { gte: startOfDay, lte: endOfDay },
-        },
-        _sum: { amount: true },
-      });
-
-      const debtsSum = dayDebtItems.reduce(
-        (sum, item) => sum + Number(item.quantity) * Number(item.pricePerUnit),
-        0,
-      );
-      const paymentsSumTotal = Number(dayPayments._sum.amount || 0);
+      const debtsSum = timelineDebts
+        .filter((debt) => debt.createdAt >= startOfDay && debt.createdAt <= endOfDay)
+        .reduce(
+          (sum, debt) =>
+            sum +
+            debt.items.reduce(
+              (itemSum, item) => itemSum + Number(item.quantity) * Number(item.pricePerUnit),
+              0,
+            ),
+          0,
+        );
+      const paymentsSumTotal = timelinePayments
+        .filter((payment) => payment.paymentDate >= startOfDay && payment.paymentDate <= endOfDay)
+        .reduce((sum, payment) => sum + Number(payment.amount), 0);
 
       timeline.push({
         date: startOfDay.toISOString().split('T')[0],
@@ -447,9 +453,16 @@ export class AdminService {
     }
 
     const newBlockedStatus = !store.user.isBlocked;
-    await this.prisma.user.update({
-      where: { id: store.user.id },
-      data: { isBlocked: newBlockedStatus },
+    const now = new Date();
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: store.user.id },
+        data: { isBlocked: newBlockedStatus, refreshTokensRevokedAt: now },
+      });
+      await tx.refreshToken.updateMany({
+        where: { userId: store.user.id, revokedAt: null },
+        data: { revokedAt: now },
+      });
     });
 
     return {
@@ -476,10 +489,21 @@ export class AdminService {
       throw new NotFoundException('Doʻkon topilmadi');
     }
 
+    if (store.user.role === 'SUPER_ADMIN') {
+      throw new BadRequestException('Super Admin parolini bu yoʻl bilan oʻzgartirish mumkin emas');
+    }
+
     const passwordHash = await bcrypt.hash(newPassword.trim(), 10);
-    await this.prisma.user.update({
-      where: { id: store.user.id },
-      data: { passwordHash },
+    const now = new Date();
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: store.user.id },
+        data: { passwordHash, refreshTokensRevokedAt: now },
+      });
+      await tx.refreshToken.updateMany({
+        where: { userId: store.user.id, revokedAt: null },
+        data: { revokedAt: now },
+      });
     });
 
     return {

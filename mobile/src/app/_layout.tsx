@@ -5,7 +5,7 @@ import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { ActivityIndicator, View } from 'react-native';
 
 function AuthGate() {
-  const { isAuthenticated, loading } = useAuth();
+  const { isAuthenticated, loading, isSuperAdmin } = useAuth();
   const segments = useSegments();
   const router = useRouter();
 
@@ -17,9 +17,10 @@ function AuthGate() {
     if (!isAuthenticated && !inAuthGroup) {
       router.replace('/(auth)/login');
     } else if (isAuthenticated && inAuthGroup) {
-      router.replace('/(tabs)');
+      // Admin and store owner panels are independent entry points.
+      router.replace(isSuperAdmin ? '/(tabs)/admin' : '/(tabs)');
     }
-  }, [isAuthenticated, loading, segments]);
+  }, [isAuthenticated, isSuperAdmin, loading, segments]);
 
   if (loading) {
     return (

@@ -4,27 +4,21 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  Alert,
   ScrollView,
 } from 'react-native';
 import { useAuth } from '@/context/AuthContext';
+import { showConfirm } from '@/utils/confirm';
 
 export default function ProfileScreen() {
   const { user, store, logout } = useAuth();
 
   const handleLogout = () => {
-    Alert.alert(
-      'Chiqish',
-      'Haqiqatan ham tizimdan chiqmoqchimisiz?',
-      [
-        { text: 'Bekor qilish', style: 'cancel' },
-        {
-          text: 'Chiqish',
-          style: 'destructive',
-          onPress: () => logout(),
-        },
-      ]
-    );
+    showConfirm({
+      title: 'Chiqish',
+      message: 'Haqiqatan ham tizimdan chiqmoqchimisiz?',
+      confirmText: 'Chiqish',
+      onConfirm: () => logout(),
+    });
   };
 
   return (

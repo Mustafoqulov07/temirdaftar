@@ -93,7 +93,18 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
         include: { store: true },
       });
 
-      if (user && user.store) {
+      if (user && user.role === 'SUPER_ADMIN') {
+        await ctx.reply(
+          `Assalomu alaykum, ${user.fullName}! 👑\n\nSiz tizim super adminisiz.\n\n/magazine buyrug‘i orqali tizim statistikasini ko‘rishingiz mumkin.`,
+          {
+            parse_mode: 'Markdown',
+            reply_markup: {
+              keyboard: [[{ text: '/magazine' }]],
+              resize_keyboard: true,
+            },
+          },
+        );
+      } else if (user && user.store) {
         await ctx.reply(
           `Qayta ko'rishdan xursandmiz, ${user.fullName}!\n\nSizning do'koningiz: *${user.store.name}*\n\nQuyidagi tugmalar orqali tizimdan foydalanishingiz mumkin:`,
           {
@@ -132,14 +143,27 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
       }
     });
 
-    // /magazine komandasi (Faqat admin uchun maxfiy statistika)
+    // /magazine komandasi (Faqat super admin uchun maxfiy statistika)
     this.bot.command('magazine', async (ctx) => {
       const telegramId = ctx.from.id.toString();
       const adminId = process.env.ADMIN_TELEGRAM_ID;
 
-      // Agar ADMIN_TELEGRAM_ID env faylda sozlangan bo'lsa va mos kelmasa, javob bermaymiz (maxfiylik uchun)
+      // ADMIN_TELEGRAM_ID sozlangan bo'lsa va mos kelmasa, bazadan SUPER_ADMIN rolini tekshiramiz
       if (adminId && telegramId !== adminId) {
-        return;
+        const dbAdmin = await this.prisma.user.findFirst({
+          where: { telegramId, role: 'SUPER_ADMIN' },
+        });
+        if (!dbAdmin) {
+          return;
+        }
+      } else if (!adminId) {
+        // ADMIN_TELEGRAM_ID ham, bazada SUPER_ADMIN ham bo'lmasa — javob bermaymiz
+        const dbAdmin = await this.prisma.user.findFirst({
+          where: { telegramId, role: 'SUPER_ADMIN' },
+        });
+        if (!dbAdmin) {
+          return;
+        }
       }
 
       try {
@@ -300,6 +324,12 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
         include: { store: true },
       });
 
+      if (user && user.role === 'SUPER_ADMIN') {
+        return ctx.reply(
+          '👑 Siz tizim super adminisiz. Umumiy statistikani ko‘rish uchun /magazine buyrug‘ini yuboring.',
+        );
+      }
+
       if (!user || !user.store) {
         return ctx.reply('Avval ro‘yxatdan o‘ting. Buning uchun /start buyrug‘ini bering.');
       }
@@ -346,19 +376,33 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
       const telegramId = ctx.from.id.toString();
       const user = await this.prisma.user.findUnique({
         where: { telegramId },
+      });
+
+      if (user && user.role === 'SUPER_ADMIN') {
+        return ctx.reply(
+          `👑 *Super Admin profilingiz:*\n\n` +
+          `📝 *Ism:* ${user.fullName}\n` +
+          `📞 *Telefon:* ${user.phoneNumber}\n` +
+          `🆔 *Telegram ID:* \`${user.telegramId}\``,
+          { parse_mode: 'Markdown' },
+        );
+      }
+
+      const withStore = await this.prisma.user.findUnique({
+        where: { telegramId },
         include: { store: true },
       });
 
-      if (!user || !user.store) {
+      if (!withStore || !withStore.store) {
         return ctx.reply('Avval ro‘yxatdan o‘ting. Buning uchun /start buyrug‘ini bering.');
       }
 
       await ctx.reply(
         `👤 *Sizning profilingiz:*\n\n` +
-        `📝 *Ism:* ${user.fullName}\n` +
-        `📞 *Telefon:* ${user.phoneNumber}\n` +
-        `🏪 *Do'kon:* ${user.store.name}\n` +
-        `🆔 *Telegram ID:* \`${user.telegramId}\``,
+        `📝 *Ism:* ${withStore.fullName}\n` +
+        `📞 *Telefon:* ${withStore.phoneNumber}\n` +
+        `🏪 *Do'kon:* ${withStore.store.name}\n` +
+        `🆔 *Telegram ID:* \`${withStore.telegramId}\``,
         { parse_mode: 'Markdown' }
       );
     });
@@ -385,9 +429,16 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
           }
 
           const passwordHash = await bcrypt.hash(text, 10);
-          await this.prisma.user.update({
-            where: { id: user.id },
-            data: { passwordHash },
+          const now = new Date();
+          await this.prisma.$transaction(async (tx) => {
+            await tx.user.update({
+              where: { id: user.id },
+              data: { passwordHash, refreshTokensRevokedAt: now },
+            });
+            await tx.refreshToken.updateMany({
+              where: { userId: user.id, revokedAt: null },
+              data: { revokedAt: now },
+            });
           });
 
           this.userStates.delete(telegramId);

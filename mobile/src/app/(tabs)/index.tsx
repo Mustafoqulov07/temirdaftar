@@ -12,7 +12,7 @@ import {
   Alert,
   Platform,
 } from 'react-native';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { Redirect, useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '@/context/AuthContext';
 import api from '@/services/api';
@@ -50,7 +50,7 @@ interface CustomerOption {
 
 export default function DashboardScreen() {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, isSuperAdmin } = useAuth();
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
   const [topCustomers, setTopCustomers] = useState<TopCustomer[]>([]);
   const [activities, setActivities] = useState<Activity[]>([]);
@@ -221,6 +221,10 @@ export default function DashboardScreen() {
     resetPaymentForm();
     setPaymentModal(true);
   };
+
+  if (isSuperAdmin) {
+    return <Redirect href="/(tabs)/admin" />;
+  }
 
   if (loading) {
     return (

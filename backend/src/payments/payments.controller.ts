@@ -10,7 +10,12 @@ export class PaymentsController {
   constructor(private paymentsService: PaymentsService) {}
 
   @Post()
-  create(@GetUser() session: UserSession, @Body() dto: CreatePaymentDto) {
-    return this.paymentsService.create(session.storeId, dto);
+  async create(@GetUser() session: UserSession, @Body() dto: CreatePaymentDto) {
+    const payment = await this.paymentsService.create(session.storeId, dto);
+    // Prisma Decimal aralashuvi songa o'girlaymiz
+    return {
+      ...payment,
+      amount: Number(payment.amount),
+    };
   }
 }

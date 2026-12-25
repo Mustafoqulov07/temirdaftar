@@ -11,8 +11,10 @@ import {
   Alert,
   Modal,
 } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { Redirect, useFocusEffect } from 'expo-router';
 import api from '@/services/api';
+import { useAuth } from '@/context/AuthContext';
+import { showConfirm } from '@/utils/confirm';
 import { formatMoney, formatDate } from '@/utils/format';
 
 interface TrendItem {
@@ -68,7 +70,41 @@ interface AdminStore {
   totalPaymentSum: number;
 }
 
+interface AdminStoreDetail {
+  store: {
+    id: string;
+    name: string;
+    address: string | null;
+    createdAt: string;
+    user: {
+      fullName: string;
+      phoneNumber: string;
+      telegramId: string | null;
+      isBlocked: boolean;
+    };
+  };
+  customers: Array<{
+    id: string;
+    fullName: string;
+    phoneNumber: string | null;
+    balance: number;
+  }>;
+  recentDebts: Array<{
+    id: string;
+    customer: { fullName: string };
+    total: number;
+    createdAt: string;
+  }>;
+  recentPayments: Array<{
+    id: string;
+    customer: { fullName: string };
+    amount: number;
+    paymentDate: string;
+  }>;
+}
+
 export default function AdminScreen() {
+  const { isSuperAdmin, loading: authLoading } = useAuth();
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -83,6 +119,15 @@ export default function AdminScreen() {
   // Parol yangilash
   const [pwModal, setPwModal] = useState<AdminStore | null>(null);
   const [newPassword, setNewPassword] = useState('');
+
+  // Do'kon tafsilotlari
+  const [detailModal, setDetailModal] = useState<AdminStoreDetail | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+
+  // Ommaviy xabarnoma
+  const [broadcastOpen, setBroadcastOpen] = useState(false);
+  const [broadcastMessage, setBroadcastMessage] = useState('');
+  const [broadcastSending, setBroadcastSending] = useState(false);
 
   const fetchStats = async (silent = false) => {
     if (!silent) setLoading(true);
@@ -127,26 +172,57 @@ export default function AdminScreen() {
       Alert.alert('Xatolik', 'Super Admin foydalanuvchisini bloklash mumkin emas!');
       return;
     }
-    Alert.alert(
-      store.user.isBlocked ? 'Blokdan chiqarish' : 'Bloklash',
-      `"${store.name}" do'koni egasini ${store.user.isBlocked ? 'blokdan chiqaraszmi?' : 'bloklaszmi?'}`,
-      [
-        { text: 'Bekor qilish', style: 'cancel' },
-        {
-          text: 'Ha',
-          style: store.user.isBlocked ? 'default' : 'destructive',
-          onPress: async () => {
-            try {
-              await api.patch(`/admin/stores/${store.id}/toggle-block`, {});
-              fetchStores(search);
-              fetchStats(true);
-            } catch (err: any) {
-              Alert.alert('Xatolik', err.data?.message || 'Amal bajarilmadi');
-            }
-          },
-        },
-      ]
-    );
+    showConfirm({
+      title: store.user.isBlocked ? 'Blokdan chiqarish' : 'Bloklash',
+      message: `"${store.name}" do'koni egasini ${store.user.isBlocked ? 'blokdan chiqaraszmi?' : 'bloklaszmi?'}`,
+      confirmText: 'Ha',
+      destructive: !store.user.isBlocked,
+      onConfirm: async () => {
+        try {
+          await api.patch(`/admin/stores/${store.id}/toggle-block`, {});
+          fetchStores(search);
+          fetchStats(true);
+        } catch (err: any) {
+          Alert.alert('Xatolik', err.data?.message || 'Amal bajarilmadi');
+        }
+      },
+    });
+  };
+
+  const openStoreDetail = async (storeId: string) => {
+    setDetailLoading(true);
+    try {
+      const data = await api.get<AdminStoreDetail>(`/admin/stores/${storeId}`);
+      setDetailModal(data);
+    } catch (err: any) {
+      Alert.alert('Xatolik', err.data?.message || 'Doʻkon tafsilotlarini yuklashda xatolik');
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
+  const handleBroadcast = async () => {
+    if (!broadcastMessage.trim()) {
+      Alert.alert('Xatolik', 'Xabar matnini kiriting');
+      return;
+    }
+    setBroadcastSending(true);
+    try {
+      const res = await api.post<{ total: number; sent: number; failed: number; message: string }>(
+        '/admin/broadcast',
+        { message: broadcastMessage.trim() },
+      );
+      Alert.alert(
+        'Xabar yuborildi',
+        `Jami: ${res.total}, yuborildi: ${res.sent}${res.failed ? `, xatolik: ${res.failed}` : ''}`,
+      );
+      setBroadcastOpen(false);
+      setBroadcastMessage('');
+    } catch (err: any) {
+      Alert.alert('Xatolik', err.data?.message || 'Xabar yuborishda xatolik');
+    } finally {
+      setBroadcastSending(false);
+    }
   };
 
   const handleResetPassword = async () => {
@@ -175,7 +251,11 @@ export default function AdminScreen() {
   const trendColor = (t?: TrendItem) =>
     !t || t.direction === 'neutral' ? '#9CA3AF' : t.direction === 'up' ? '#059669' : '#DC2626';
 
-  if (loading) {
+  if (!authLoading && !isSuperAdmin) {
+    return <Redirect href="/(tabs)" />;
+  }
+
+  if (authLoading || loading) {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color="#4F46E5" />
@@ -278,6 +358,13 @@ export default function AdminScreen() {
       <TouchableOpacity style={styles.actionBtn} onPress={openStores} activeOpacity={0.8}>
         <Text style={styles.actionBtnText}>🏪 Doʻkonlarni boshqarish</Text>
       </TouchableOpacity>
+      <TouchableOpacity
+        style={[styles.actionBtn, styles.actionBtnSecondary]}
+        onPress={() => setBroadcastOpen(true)}
+        activeOpacity={0.8}
+      >
+        <Text style={styles.actionBtnText}>📢 Telegram xabarnoma yuborish</Text>
+      </TouchableOpacity>
 
       {/* Recent stores */}
       <View style={styles.section}>
@@ -367,6 +454,12 @@ export default function AdminScreen() {
                       </TouchableOpacity>
                       <TouchableOpacity
                         style={[styles.manageBtn, styles.manageBtnPw]}
+                        onPress={() => openStoreDetail(s.id)}
+                      >
+                        <Text style={[styles.manageBtnText, { color: '#0F766E' }]}>Batafsil</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[styles.manageBtn, styles.manageBtnPw]}
                         onPress={() => {
                           setPwModal(s);
                           setNewPassword('');
@@ -389,6 +482,111 @@ export default function AdminScreen() {
             >
               <Text style={styles.cancelBtnText}>Yopish</Text>
             </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* ===== Store Detail Modal ===== */}
+      <Modal visible={detailLoading || !!detailModal} animationType="slide" transparent>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            {detailLoading || !detailModal ? (
+              <ActivityIndicator color="#4F46E5" style={{ paddingVertical: 24 }} />
+            ) : (
+              <>
+                <Text style={styles.modalTitle}>{detailModal.store.name}</Text>
+                <Text style={styles.pwStoreName}>
+                  {detailModal.store.user.fullName} · {detailModal.store.user.phoneNumber}
+                  {detailModal.store.address ? ` · ${detailModal.store.address}` : ''}
+                </Text>
+                <Text style={styles.detailSection}>Mijozlar ({detailModal.customers.length})</Text>
+                <ScrollView style={{ maxHeight: 220 }}>
+                  {detailModal.customers.map((c) => (
+                    <View key={c.id} style={styles.detailRow}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.manageName}>{c.fullName}</Text>
+                        <Text style={styles.manageOwner}>{c.phoneNumber || 'Telefon yoʻq'}</Text>
+                      </View>
+                      <Text style={styles.manageBalance}>{formatMoney(c.balance)}</Text>
+                    </View>
+                  ))}
+                  {detailModal.customers.length === 0 && (
+                    <Text style={styles.emptyText}>Mijozlar mavjud emas</Text>
+                  )}
+                </ScrollView>
+                <Text style={styles.detailSection}>Soʻnggi operatsiyalar</Text>
+                <ScrollView style={{ maxHeight: 180 }}>
+                  {[...detailModal.recentDebts.map((d) => ({
+                    id: `d-${d.id}`,
+                    title: d.customer.fullName,
+                    amount: `+${formatMoney(d.total)}`,
+                    date: d.createdAt,
+                    color: '#DC2626',
+                  })), ...detailModal.recentPayments.map((p) => ({
+                    id: `p-${p.id}`,
+                    title: p.customer.fullName,
+                    amount: `-${formatMoney(p.amount)}`,
+                    date: p.paymentDate,
+                    color: '#059669',
+                  }))]
+                    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+                    .slice(0, 10)
+                    .map((item) => (
+                      <View key={item.id} style={styles.detailRow}>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.manageName}>{item.title}</Text>
+                          <Text style={styles.manageOwner}>{formatDate(item.date)}</Text>
+                        </View>
+                        <Text style={[styles.manageBalance, { color: item.color }]}>{item.amount}</Text>
+                      </View>
+                    ))}
+                </ScrollView>
+              </>
+            )}
+            <TouchableOpacity
+              style={[styles.cancelBtn, { marginTop: 12 }]}
+              onPress={() => setDetailModal(null)}
+            >
+              <Text style={styles.cancelBtnText}>Yopish</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* ===== Broadcast Modal ===== */}
+      <Modal visible={broadcastOpen} animationType="slide" transparent>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>Telegram xabarnoma</Text>
+            <Text style={styles.pwStoreName}>
+              Botga ulangan barcha foydalanuvchilarga yuboriladi.
+            </Text>
+            <TextInput
+              style={[styles.pwInput, { minHeight: 110, textAlignVertical: 'top' }]}
+              value={broadcastMessage}
+              onChangeText={setBroadcastMessage}
+              multiline
+              maxLength={4000}
+              placeholder="Xabaringizni yozing..."
+              placeholderTextColor="#9CA3AF"
+            />
+            <View style={styles.modalButtons}>
+              <TouchableOpacity
+                style={styles.cancelBtn}
+                onPress={() => setBroadcastOpen(false)}
+              >
+                <Text style={styles.cancelBtnText}>Bekor qilish</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.submitBtn, broadcastSending && { opacity: 0.6 }]}
+                onPress={handleBroadcast}
+                disabled={broadcastSending}
+              >
+                <Text style={styles.submitBtnText}>
+                  {broadcastSending ? 'Yuborilmoqda...' : 'Yuborish'}
+                </Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
       </Modal>
@@ -588,6 +786,25 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 15,
     fontWeight: '700',
+  },
+  actionBtnSecondary: {
+    backgroundColor: '#0F766E',
+    marginTop: -8,
+  },
+  detailSection: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#374151',
+    marginTop: 12,
+    marginBottom: 6,
+  },
+  detailRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+    gap: 8,
   },
 
   // Section

@@ -11,7 +11,7 @@ import {
   Modal,
   Alert,
 } from 'react-native';
-import { useRouter, useFocusEffect } from 'expo-router';
+import { Redirect, useRouter, useFocusEffect } from 'expo-router';
 import { useAuth } from '@/context/AuthContext';
 import api from '@/services/api';
 import { formatMoney, formatPhoneInput } from '@/utils/format';
@@ -27,7 +27,7 @@ interface Customer {
 
 export default function CustomersScreen() {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, isSuperAdmin } = useAuth();
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
@@ -54,8 +54,8 @@ export default function CustomersScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      fetchCustomers();
-    }, [search])
+      if (!isSuperAdmin) fetchCustomers();
+    }, [search, isSuperAdmin])
   );
 
   const handleAddCustomer = async () => {
@@ -120,6 +120,10 @@ export default function CustomersScreen() {
       </TouchableOpacity>
     );
   };
+
+  if (isSuperAdmin) {
+    return <Redirect href="/(tabs)/admin" />;
+  }
 
   return (
     <View style={styles.container}>

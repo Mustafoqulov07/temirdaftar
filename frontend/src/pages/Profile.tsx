@@ -158,8 +158,8 @@ export const Profile: React.FC = () => {
   return (
     <div className="max-w-xl mx-auto space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900 leading-tight">Profil</h1>
-        <p className="text-sm text-gray-500">Shaxsiy va doʻkon maʼlumotlaringizni boshqaring</p>
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white leading-tight">Profil</h1>
+        <p className="text-sm text-gray-500 dark:text-slate-400">Shaxsiy va doʻkon maʼlumotlaringizni boshqaring</p>
       </div>
 
       {success && (
@@ -177,15 +177,15 @@ export const Profile: React.FC = () => {
       {!isEditing ? (
         // VIEW MODE
         <div className="space-y-6">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-gray-100 shadow-sm overflow-hidden divide-y divide-gray-100">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-gray-100 dark:border-slate-800 shadow-sm overflow-hidden divide-y divide-gray-100 dark:divide-slate-800">
             {/* Store Information */}
             <div className="p-6 flex items-start space-x-4">
-              <div className="p-3 bg-indigo-50 text-indigo-600 rounded-2xl">
+              <div className="p-3 bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 rounded-2xl">
                 <span className="text-xl">🏬</span>
               </div>
               <div className="space-y-1 flex-1">
                 <span className="text-xs text-gray-400 font-bold uppercase tracking-wider block">Doʻkon maʼlumotlari</span>
-                <h3 className="text-lg font-bold text-gray-900">{store?.name}</h3>
+                <h3 className="text-lg font-bold text-gray-900 dark:text-white">{store?.name}</h3>
                 {storeAddress ? (
                   <p className="text-sm text-gray-500 flex items-center mt-1">
                     <MapPinIcon className="w-4 h-4 mr-1 text-gray-400 shrink-0" />
@@ -199,13 +199,13 @@ export const Profile: React.FC = () => {
 
             {/* User Information */}
             <div className="p-6 flex items-start space-x-4">
-              <div className="p-3 bg-indigo-50 text-indigo-600 rounded-2xl">
+              <div className="p-3 bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 rounded-2xl">
                 <UserCircleIcon className="w-6 h-6" />
               </div>
               <div className="space-y-1 flex-1">
                 <span className="text-xs text-gray-400 font-bold uppercase tracking-wider block">Foydalanuvchi maʼlumotlari</span>
-                <h3 className="text-lg font-bold text-gray-900">{user?.fullName}</h3>
-                <p className="text-sm text-gray-600 flex items-center mt-1">
+                <h3 className="text-lg font-bold text-gray-900 dark:text-white">{user?.fullName}</h3>
+                <p className="text-sm text-gray-600 dark:text-slate-300 flex items-center mt-1">
                   <span className="mr-1.5 text-gray-400">📞</span>
                   {user?.phoneNumber}
                 </p>
@@ -232,7 +232,7 @@ export const Profile: React.FC = () => {
 
             <button
               onClick={handleLogout}
-              className="flex-1 flex items-center justify-center space-x-2 bg-red-50 hover:bg-red-100 border border-red-100 text-red-600 font-bold py-4 px-6 rounded-2xl shadow-sm transition-all duration-200 text-base"
+              className="flex-1 flex items-center justify-center space-x-2 bg-red-50 dark:bg-red-500/10 hover:bg-red-100 dark:hover:bg-red-500/20 border border-red-100 dark:border-red-500/20 text-red-600 dark:text-red-400 font-bold py-4 px-6 rounded-2xl shadow-sm transition-all duration-200 text-base"
             >
               <ArrowLeftStartOnRectangleIcon className="w-5 h-5 text-red-600" />
               <span>Tizimdan chiqish</span>
@@ -242,71 +242,71 @@ export const Profile: React.FC = () => {
       ) : (
         // EDIT MODE FORM
         <form onSubmit={handleSave} className="space-y-6">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-gray-100 shadow-sm p-6 space-y-5">
-            <div className="border-b border-gray-100 pb-3">
-              <h2 className="text-lg font-bold text-gray-900">Maʼlumotlarni oʻzgartirish</h2>
+          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-gray-100 dark:border-slate-800 shadow-sm p-6 space-y-5">
+            <div className="border-b border-gray-100 dark:border-slate-800 pb-3">
+              <h2 className="text-lg font-bold text-gray-900 dark:text-white">Maʼlumotlarni oʻzgartirish</h2>
               <p className="text-xs text-gray-400">Kerakli maydonlarni toʻldiring va saqlang</p>
             </div>
 
             {/* Full Name */}
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-1.5">Ism va Familiyangiz</label>
+              <label className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-1.5">Ism va Familiyangiz</label>
               <input
                 type="text"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 required
-                className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-gray-900 text-base transition-all duration-200"
+                className="w-full px-4 py-3 border border-gray-300 dark:border-slate-700 dark:bg-slate-800 dark:text-white rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-gray-900 text-base transition-all duration-200"
                 placeholder="Ali Valiyev"
               />
             </div>
 
             {/* Phone Number */}
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-1.5">Telefon raqam</label>
+              <label className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-1.5">Telefon raqam</label>
               <input
                 type="text"
                 value={phoneNumber}
                 onChange={handlePhoneChange}
                 required
-                className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-gray-900 text-base transition-all duration-200"
+                className="w-full px-4 py-3 border border-gray-300 dark:border-slate-700 dark:bg-slate-800 dark:text-white rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-gray-900 text-base transition-all duration-200"
                 placeholder="+998901234567"
               />
             </div>
 
             {/* Store Name */}
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-1.5">Doʻkon nomi</label>
+              <label className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-1.5">Doʻkon nomi</label>
               <input
                 type="text"
                 value={storeName}
                 onChange={(e) => setStoreName(e.target.value)}
                 required
-                className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-gray-900 text-base transition-all duration-200"
+                className="w-full px-4 py-3 border border-gray-300 dark:border-slate-700 dark:bg-slate-800 dark:text-white rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-gray-900 text-base transition-all duration-200"
                 placeholder="Doʻkon nomi"
               />
             </div>
 
             {/* Store Address */}
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-1.5">Doʻkon manzili (ixtiyoriy)</label>
+              <label className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-1.5">Doʻkon manzili (ixtiyoriy)</label>
               <input
                 type="text"
                 value={storeAddress}
                 onChange={(e) => setStoreAddress(e.target.value)}
-                className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-gray-900 text-base transition-all duration-200"
+                className="w-full px-4 py-3 border border-gray-300 dark:border-slate-700 dark:bg-slate-800 dark:text-white rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-gray-900 text-base transition-all duration-200"
                 placeholder="Toshkent sh., Yunusobod tumani"
               />
             </div>
 
             {/* Telegram ID */}
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-1.5">Telegram ID (ixtiyoriy)</label>
+              <label className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-1.5">Telegram ID (ixtiyoriy)</label>
               <input
                 type="text"
                 value={telegramId}
                 onChange={(e) => setTelegramId(e.target.value)}
-                className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-gray-900 text-base transition-all duration-200"
+                className="w-full px-4 py-3 border border-gray-300 dark:border-slate-700 dark:bg-slate-800 dark:text-white rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-gray-900 text-base transition-all duration-200"
                 placeholder="123456789"
               />
               <p className="text-[11px] text-gray-400 mt-1">Telegram bot orqali bildirishnomalarni olish uchun</p>
@@ -314,12 +314,12 @@ export const Profile: React.FC = () => {
 
             {/* New Password */}
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-1.5">Yangi parol (ixtiyoriy)</label>
+              <label className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-1.5">Yangi parol (ixtiyoriy)</label>
               <input
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-gray-900 text-base transition-all duration-200"
+                className="w-full px-4 py-3 border border-gray-300 dark:border-slate-700 dark:bg-slate-800 dark:text-white rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-gray-900 text-base transition-all duration-200"
                 placeholder="Kamida 6 belgidan iborat yangi parol"
               />
               <p className="text-[11px] text-gray-400 mt-1">Oʻzgartirmaslik uchun boʻsh qoldiring</p>
@@ -340,7 +340,7 @@ export const Profile: React.FC = () => {
               type="button"
               onClick={handleCancel}
               disabled={loading}
-              className="flex-1 flex items-center justify-center space-x-2 bg-gray-50 hover:bg-gray-100 border border-gray-200 text-gray-700 font-bold py-4 px-6 rounded-2xl shadow-sm transition-all duration-200 text-base disabled:opacity-50"
+              className="flex-1 flex items-center justify-center space-x-2 bg-gray-50 dark:bg-slate-800 hover:bg-gray-100 dark:hover:bg-slate-700 border border-gray-200 dark:border-slate-700 text-gray-700 dark:text-slate-300 font-bold py-4 px-6 rounded-2xl shadow-sm transition-all duration-200 text-base disabled:opacity-50"
             >
               <XMarkIcon className="w-5 h-5 text-gray-700" />
               <span>Bekor qilish</span>

@@ -31,6 +31,34 @@ api.interceptors.request.use(
   }
 );
 
+// Bir vaqtda kelgan bir nechta 401 uchun bitta refresh so'rovi (rotation bilan mos)
+let refreshPromise: Promise<string> | null = null;
+
+async function refreshSessionToken(): Promise<string> {
+  const baseURL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
+  const response = await axios.post(
+    `${baseURL}/auth/refresh`,
+    {},
+    { withCredentials: true }
+  );
+  const token = response.data?.token || response.data?.accessToken;
+  if (!token) {
+    throw new Error('Refresh javobida token yo‘q');
+  }
+  // setApiToken localStorage'ni ham yangilaydi
+  setApiToken(token);
+  return token;
+}
+
+function getRefreshedToken(): Promise<string> {
+  if (!refreshPromise) {
+    refreshPromise = refreshSessionToken().finally(() => {
+      refreshPromise = null;
+    });
+  }
+  return refreshPromise;
+}
+
 // 401 xatolar uchun refresh token logic
 api.interceptors.response.use(
   (response) => response,
@@ -46,23 +74,9 @@ api.interceptors.response.use(
       originalRequest._retry = true;
 
       try {
-        const baseURL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
-        const response = await axios.post(
-          `${baseURL}/auth/refresh`,
-          {},
-          { withCredentials: true }
-        );
-
-        // Response-dan yangi token
-        const { token } = response.data;
-        if (token) {
-          // setApiToken localStorage'ni ham yangilaydi
-          setApiToken(token);
-          originalRequest.headers.Authorization = `Bearer ${token}`;
-          return api(originalRequest);
-        }
-
-        throw new Error('Refresh javobida token yo‘q');
+        const token = await getRefreshedToken();
+        originalRequest.headers.Authorization = `Bearer ${token}`;
+        return api(originalRequest);
       } catch (refreshErr) {
         console.warn('Token refresh failed:', refreshErr);
         setApiToken(null);

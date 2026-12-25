@@ -16,11 +16,27 @@ model User {
   telegramId         String?   @unique
   resetCode          String?
   resetCodeExpiresAt DateTime?
+  refreshTokensRevokedAt DateTime?
+  refreshTokens      RefreshToken[]
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
   store              Store?
 
   @@map("users")
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid())
+  tokenHash String    @unique
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
 }
 
 model Store {
@@ -48,6 +64,7 @@ model Product {
   updatedAt DateTime   @updatedAt
 
   @@unique([storeId, name])
+  @@index([storeId])
   @@map("products")
 }
 
@@ -65,6 +82,8 @@ model Customer {
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
+  @@index([storeId, deletedAt])
+  @@index([storeId, phoneNumber])
   @@map("customers")
 }
 
@@ -80,6 +99,7 @@ model Debt {
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
 
+  @@index([customerId, deletedAt])
   @@map("debts")
 }
 
@@ -93,6 +113,8 @@ model DebtItem {
   pricePerUnit Decimal  @db.Decimal(25, 2)
   createdAt    DateTime @default(now())
 
+  @@index([debtId])
+  @@index([productId])
   @@map("debt_items")
 }
 
@@ -106,5 +128,6 @@ model Payment {
   deletedAt   DateTime?
   createdAt   DateTime  @default(now())
 
+  @@index([customerId, deletedAt])
   @@map("payments")
 }
